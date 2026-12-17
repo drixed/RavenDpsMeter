@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="src/RavenDpsMeter.Core/RavenDpsMeter.Core.csproj" />
+  <Project Path="src/RavenDpsMeter.App/RavenDpsMeter.App.csproj" />
+  <Project Path="tests/RavenDpsMeter.Tests/RavenDpsMeter.Tests.csproj" />
+</Solution>

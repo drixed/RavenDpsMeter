@@ -1,0 +1,10 @@
+bin/
+obj/
+publish/
+*.zip
+*.bin
+*.pcap
+history.json*
+user-data.json*
+*.user
+.vs/
