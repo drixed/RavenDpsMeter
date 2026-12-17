@@ -32,6 +32,8 @@ public partial class MainWindow : Window
     public MainWindow(string? replay)
     {
         InitializeComponent();
+        tab = beforeSettings = Enum.Parse<Tab>(data.Look.Start);
+        ApplyLook();
         tracker = new CombatTracker(TimeSpan.FromSeconds(Math.Clamp(data.IdleSeconds, 3, 600)));
         PlaceWindow();
 
@@ -88,7 +90,7 @@ public partial class MainWindow : Window
         (Clock.Text, Total.Text) = ("", "");
         Hint.Visibility = Visibility.Collapsed;
         TabAction.Visibility = Sort.Visibility = Visibility.Collapsed;
-        Modes.Visibility = tab == Tab.Fight ? Visibility.Visible : Visibility.Collapsed;
+        Modes.Visibility = tab == Tab.Fight && Look.Modes ? Visibility.Visible : Visibility.Collapsed;
         foreach (Button button in Tabs.Children)
             Choose(button, (string)button.Tag == tab.ToString(), filled: false);
         Choose(SettingsButton, tab == Tab.Settings, filled: false);
@@ -126,6 +128,7 @@ public partial class MainWindow : Window
             : $"Метр считает вами: {tracker.NameOf(who) ?? data.SeenNames.GetValueOrDefault(Key(who)) ?? "имя не пришло"} ({Key(who)})\n" +
               $"Отряд: {tracker.PartyOf(who) switch { null => "игра ещё не прислала", 0 => "без отряда", var p => p.Value.ToString("X") }}";
         Light.Fill = (Brush)FindResource(capture is null || capture.Ok ? "Accent" : "Dim");
+        Bottom.Visibility = Look.Status || newRelease is not null ? Visibility.Visible : Visibility.Collapsed;
         LastSkill.Visibility = tab == Tab.Fight && tracker.LastOwnSkill is not null ? Visibility.Visible : Visibility.Collapsed;
         if (tracker.LastOwnSkill is { } own) LastSkill.Content = "Последний: " + SkillName(own);
     }

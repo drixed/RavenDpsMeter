@@ -11,7 +11,7 @@ namespace RavenDpsMeter.App;
 /// <summary>The cards every tab is made of.</summary>
 public partial class MainWindow
 {
-    private static readonly Color Hurt = Color.FromRgb(0xE7, 0x9A, 0x8B), Gold = Color.FromRgb(0xE8, 0xC8, 0x72), Accent = Color.FromRgb(0x58, 0xCB, 0xB5);
+    private static readonly Color Hurt = Color.FromRgb(0xE7, 0x9A, 0x8B), Gold = Color.FromRgb(0xE8, 0xC8, 0x72);
 
     private static SolidColorBrush Paint(Color color, byte alpha = 0xFF) => new(Color.FromArgb(alpha, color.R, color.G, color.B));
 
@@ -21,10 +21,12 @@ public partial class MainWindow
         Foreground = (Brush)FindResource(dim ? "Dim" : "Text"), TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center
     };
 
-    private Border Card(UIElement content, bool compact = false, bool clickable = true) => new()
+    private Border Card(UIElement content, bool compact = false, bool clickable = true) => Card(content, compact, clickable, compact || Look.Compact);
+
+    private Border Card(UIElement content, bool compact, bool clickable, bool tight) => new()
     {
         Child = content, Style = (Style)FindResource(clickable ? "LiveCard" : "Card"),
-        Padding = compact ? new Thickness(10, 6, 12, 7) : new Thickness(12, 10, 14, 11), Margin = new Thickness(0, 0, 0, compact ? 5 : 7)
+        Padding = tight ? new Thickness(10, 6, 12, 7) : new Thickness(12, 10, 14, 11), Margin = new Thickness(0, 0, 0, tight ? 5 : 7)
     };
 
     /// <summary>The class sign on a tile of its own colour.</summary>
@@ -70,7 +72,7 @@ public partial class MainWindow
     {
         part = Math.Clamp(double.IsFinite(part) ? part : 0, 0, 1);
         var round = new CornerRadius(height / 2);
-        var track = new Grid { Height = height, Margin = new Thickness(0, above, 0, 0), IsHitTestVisible = false };
+        var track = new Grid { Height = height, Margin = new Thickness(0, above, 0, 0), IsHitTestVisible = false, Visibility = Look.Bars ? Visibility.Visible : Visibility.Collapsed };
         track.Children.Add(new Border { Background = (Brush)FindResource("Line"), CornerRadius = round });
         var measure = new Grid();
         measure.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(part, GridUnitType.Star) });
@@ -153,7 +155,7 @@ public partial class MainWindow
         {
             var chip = new Border
             {
-                Child = Text(text, 12, dim: !chosen, strong: chosen), CornerRadius = new CornerRadius(8), Padding = new Thickness(9, 3, 9, 4),
+                Child = Text(text, 12, dim: !chosen, strong: chosen), CornerRadius = new CornerRadius(Math.Min(8, Look.Corners)), Padding = new Thickness(9, 3, 9, 4),
                 Margin = new Thickness(0, 0, 5, 4), Cursor = Cursors.Hand, BorderThickness = new Thickness(1),
                 Background = chosen ? (Brush)FindResource("Line") : Brushes.Transparent, BorderBrush = (Brush)FindResource("Line")
             };

@@ -148,6 +148,7 @@ public partial class MainWindow
 
     private Border PlayerCard(PlayerRow player, double best, bool compact)
     {
+        compact |= Look.Compact;
         bool opponent = player.Side == Side.Opponent;
         var color = opponent ? ClassLook.Enemy : ClassLook.ColorOf(player.ClassId);
         string dealt = Number(opponent ? player.Damage : (long)Rate(player.Dps));
@@ -160,7 +161,7 @@ public partial class MainWindow
         under.Inlines.Add(new Run(sortByTaken ? dealt : Number(player.TakenDamage)) { Foreground = sortByTaken ? (Brush)FindResource("Text") : Paint(Hurt) });
 
         string name = PlayerName(player);
-        var head = Head(Tile(ClassLook.SignOf(player.ClassId), color, compact ? 28 : 36), name, ClassName(player.ClassId), under, value);
+        var head = Head(Look.Icons ? Tile(ClassLook.SignOf(player.ClassId), color, compact ? 28 : 36) : null, name, ClassName(player.ClassId), under, value);
         head.ToolTip = (opponent ? $"Нанёс вашему отряду: {Number(player.Damage)}" : $"Нанёс: {Number(player.Damage)}") +
                        (opponent ? "" : $"\n{RateName} считается по времени, когда бил: {Time(player.ActiveTime.TotalSeconds)}. За весь бой с паузами – {Number((long)Rate(player.FightDps))}") +
                        $"\nУдаров: {player.Hits}, криты: {Percent(player.Crits, player.Hits)}" +

@@ -3,8 +3,8 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Raven 2 DPS Meter" MinWidth="360" MinHeight="115"
         WindowStyle="None" AllowsTransparency="True" Background="Transparent" Topmost="True"
-        ResizeMode="CanResizeWithGrip" FontFamily="Segoe UI Variable Display, Segoe UI" FontSize="13" Typography.NumeralAlignment="Tabular" Foreground="{StaticResource Text}">
-    <Border Background="{StaticResource Bg}" BorderBrush="{StaticResource Edge}" BorderThickness="1" CornerRadius="14">
+        ResizeMode="CanResizeWithGrip" FontFamily="Segoe UI Variable Display, Segoe UI" FontSize="13" Typography.NumeralAlignment="Tabular" Foreground="{DynamicResource Text}">
+    <Border x:Name="Shell" Background="{DynamicResource Bg}" BorderBrush="{DynamicResource Edge}" BorderThickness="1" CornerRadius="14">
         <DockPanel>
             <DockPanel DockPanel.Dock="Top" Background="Transparent" MouseLeftButtonDown="Header_MouseLeftButtonDown">
                 <DockPanel Margin="7,9,8,0">
@@ -28,18 +28,18 @@
                     <Button x:Name="Sort" Style="{StaticResource FlatButton}" Click="Sort_Click" ToolTip="Порядок игроков: по нанесённому или по полученному урону"/>
                     <Button x:Name="TabAction" Style="{StaticResource FlatButton}" Click="TabAction_Click"/>
                 </StackPanel>
-                <TextBlock VerticalAlignment="Center" TextTrimming="CharacterEllipsis"><Run x:Name="Clock" FontWeight="SemiBold" Text="00:00"/><Run x:Name="Total" Foreground="{StaticResource Dim}" Text=""/></TextBlock>
+                <TextBlock VerticalAlignment="Center" TextTrimming="CharacterEllipsis"><Run x:Name="Clock" FontWeight="SemiBold" Text="00:00"/><Run x:Name="Total" Foreground="{DynamicResource Dim}" Text=""/></TextBlock>
             </DockPanel>
-            <DockPanel DockPanel.Dock="Bottom" Margin="15,2,22,7">
-                <Button x:Name="UpdateButton" DockPanel.Dock="Right" Style="{StaticResource FlatButton}" FontSize="11" Padding="6,1" Foreground="{StaticResource Accent}"
+            <DockPanel x:Name="Bottom" DockPanel.Dock="Bottom" Margin="15,2,22,7">
+                <Button x:Name="UpdateButton" DockPanel.Dock="Right" Style="{StaticResource FlatButton}" FontSize="11" Padding="6,1" Foreground="{DynamicResource Accent}"
                         Click="UpdateButton_Click" Visibility="Collapsed" ToolTip="Вышла новая версия метра. Нажмите, чтобы посмотреть и обновить"/>
                 <Button x:Name="LastSkill" DockPanel.Dock="Right" Style="{StaticResource FlatButton}" FontSize="11" Padding="6,1"
                         Click="LastSkill_Click" Visibility="Collapsed" ToolTip="Скилл, который вы применили последним. Нажмите, чтобы назвать его"/>
-                <Ellipse x:Name="Light" Width="6" Height="6" Margin="0,1,7,0" Fill="{StaticResource Dim}"/>
-                <TextBlock x:Name="StatusText" FontSize="11" Foreground="{StaticResource Dim}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                <Ellipse x:Name="Light" Width="6" Height="6" Margin="0,1,7,0" Fill="{DynamicResource Dim}"/>
+                <TextBlock x:Name="StatusText" FontSize="11" Foreground="{DynamicResource Dim}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
             </DockPanel>
             <Grid>
-                <TextBlock x:Name="Hint" Text="Ударьте монстра, и бой появится здесь" Foreground="{StaticResource Dim}"
+                <TextBlock x:Name="Hint" Text="Ударьте монстра, и бой появится здесь" Foreground="{DynamicResource Dim}"
                            HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center" Margin="24,12"/>
                 <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" Focusable="False">
                     <StackPanel x:Name="Rows" Margin="12,0,12,0"/>

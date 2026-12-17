@@ -10,21 +10,22 @@
         <SolidColorBrush x:Key="Text" Color="#ECEEF0"/>
         <SolidColorBrush x:Key="Dim" Color="#949CA5"/>
         <SolidColorBrush x:Key="Accent" Color="#58CBB5"/>
+        <CornerRadius x:Key="CardRadius">11</CornerRadius>
         <Style x:Key="Card" TargetType="Border">
-            <Setter Property="Background" Value="{StaticResource Raised}"/>
+            <Setter Property="Background" Value="{DynamicResource Raised}"/>
             <Setter Property="BorderBrush" Value="Transparent"/>
             <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="CornerRadius" Value="11"/>
+            <Setter Property="CornerRadius" Value="{DynamicResource CardRadius}"/>
         </Style>
         <Style x:Key="LiveCard" TargetType="Border" BasedOn="{StaticResource Card}">
             <Style.Triggers>
                 <Trigger Property="IsMouseOver" Value="True">
-                    <Setter Property="Background" Value="{StaticResource Hover}"/>
+                    <Setter Property="Background" Value="{DynamicResource Hover}"/>
                 </Trigger>
             </Style.Triggers>
         </Style>
         <Style x:Key="FlatButton" TargetType="Button">
-            <Setter Property="Foreground" Value="{StaticResource Dim}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Dim}"/>
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="FontSize" Value="12.5"/>
             <Setter Property="Padding" Value="8,3"/>
@@ -37,8 +38,8 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="B" Property="Background" Value="{StaticResource Line}"/>
-                                <Setter Property="Foreground" Value="{StaticResource Text}"/>
+                                <Setter TargetName="B" Property="Background" Value="{DynamicResource Line}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource Text}"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -59,7 +60,7 @@
                                 <Thumb MinHeight="20">
                                     <Thumb.Template>
                                         <ControlTemplate TargetType="Thumb">
-                                            <Border Background="{StaticResource Line}" CornerRadius="3" Margin="0,2,3,2"/>
+                                            <Border Background="{DynamicResource Line}" CornerRadius="3" Margin="0,2,3,2"/>
                                         </ControlTemplate>
                                     </Thumb.Template>
                                 </Thumb>

@@ -21,6 +21,7 @@ public partial class MainWindow
     {
         Clock.Text = "Настройки";
         Total.Text = " · версия " + Updater.CurrentText;
+        RenderLook();
 
         Rows.Children.Add(Section("Урон", "", Accent));
         Rows.Children.Add(Card(Stack(
@@ -28,7 +29,7 @@ public partial class MainWindow
             Spaced(Chips(
                 ("в секунду (DPS)", !data.PerMinute, () => data.PerMinute = false),
                 ("в минуту (DPM)", data.PerMinute, () => data.PerMinute = true)), 6),
-            Text("Меняет числа во всех вкладках и в журнале", 11.5, dim: true)), clickable: false));
+            Note("Меняет числа во всех вкладках и в журнале")), clickable: false));
 
         Rows.Children.Add(Card(Stack(
             Text("Бой заканчивается после", 12.5, strong: true),
@@ -37,7 +38,7 @@ public partial class MainWindow
                 data.IdleSeconds = n;
                 tracker.IdleLimit = TimeSpan.FromSeconds(n);
             }))).ToArray()), 6),
-            Text("Столько секунд без урона – и начинается новый бой", 11.5, dim: true)), clickable: false));
+            Note("Столько секунд без урона – и начинается новый бой")), clickable: false));
 
         Rows.Children.Add(Section("Обновления", "", Accent));
         var update = Stack(Text($"У вас версия {Updater.CurrentText}", 12.5, strong: true));
@@ -57,8 +58,8 @@ public partial class MainWindow
             ("Проверять при запуске", data.CheckUpdates, () => data.CheckUpdates = true),
             ("Не проверять", !data.CheckUpdates, () => data.CheckUpdates = false)));
         update.Children.Add(TextButton("Страница релизов на GitHub", Updater.Page, () => Updater.Open(Updater.Page)));
-        update.Children.Add(Text("Журнал, имена и настройки при обновлении остаются", 11.5, dim: true));
-        Rows.Children.Add(Card(update, clickable: false));
+        update.Children.Add(Note("Журнал, имена и настройки при обновлении остаются"));
+        Rows.Children.Add(updateCard = Card(update, clickable: false));
     }
 
     /// <summary>On start the check is quiet: only a new version is worth a word.</summary>
@@ -120,14 +121,17 @@ public partial class MainWindow
 
     private void UpdateButton_Click(object sender, RoutedEventArgs e)
     {
+        if (tab != Tab.Settings) beforeSettings = tab;
         tab = Tab.Settings;
         Render();
-        Scroller.ScrollToTop();
+        // the update card is at the bottom, under the look
+        Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, () => updateCard?.BringIntoView());
     }
 
     private void Settings_Click(object sender, RoutedEventArgs e)
     {
-        tab = tab == Tab.Settings ? Tab.Fight : Tab.Settings;
+        if (tab != Tab.Settings) beforeSettings = tab;
+        tab = tab == Tab.Settings ? beforeSettings : Tab.Settings;
         Render();
         Scroller.ScrollToTop();
     }
