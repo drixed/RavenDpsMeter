@@ -39,7 +39,7 @@ public partial class MainWindow : Window
 
         if (replay is null)
         {
-            capture = new LiveCapture(tracker, farm, Environment.GetCommandLineArgs().Contains("--windows"));
+            capture = new LiveCapture(tracker, farm);
             capture.Start();
         }
         else

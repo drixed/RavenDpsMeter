@@ -1,5 +1,6 @@
 using System.IO;
 using System.Net;
+using System.Security.Principal;
 using Microsoft.Win32;
 using PacketDotNet;
 using RavenDpsMeter.Core;
@@ -11,8 +12,7 @@ using SharpPcap;
 namespace RavenDpsMeter.App.Capture;
 
 /// <summary>Follows the game's connection through Npcap. Only listens: nothing is sent or changed.</summary>
-/// <param name="windowsOnly">skip Npcap and read through Windows itself (the --windows switch)</param>
-public sealed class LiveCapture(CombatTracker tracker, FarmTracker farm, bool windowsOnly = false) : IDisposable
+public sealed class LiveCapture(CombatTracker tracker, FarmTracker farm) : IDisposable
 {
     private static readonly TimeSpan PollEvery = TimeSpan.FromSeconds(2);
 
@@ -21,7 +21,6 @@ public sealed class LiveCapture(CombatTracker tracker, FarmTracker farm, bool wi
     private readonly Dictionary<Connection, MeterPipeline> pipelines = [];
     private readonly List<ICaptureDevice> devices = [];
     private HashSet<Connection> followed = [];
-    private WindowsCapture? windows;
     private string? npcapProblem;
     private Thread? thread;
 
@@ -46,7 +45,6 @@ public sealed class LiveCapture(CombatTracker tracker, FarmTracker farm, bool wi
             catch (Exception e) { Say(false, "Ошибка захвата: " + e.Message); }
         } while (!stop.Token.WaitHandle.WaitOne(PollEvery));
         CloseDevices();
-        windows?.Dispose();
     }
 
     private void Poll()
@@ -58,18 +56,12 @@ public sealed class LiveCapture(CombatTracker tracker, FarmTracker farm, bool wi
             Say(false, now is null ? "Raven 2 не запущена" : "Жду подключения к серверу");
             return;
         }
-        if (!now.SetEquals(followed) || devices.Count == 0 && windows is null) Follow(now);
-        if (devices.Count == 0 && windows is null)
-        {
-            Say(false, windowsOnly ? WindowsCapture.IsAdmin ? "Windows не дала читать сеть" : "Для --windows запустите метр от имени администратора"
-                : npcapProblem ?? "Нет доступных сетевых адаптеров");
-            return;
-        }
+        if (!now.SetEquals(followed) || devices.Count == 0) Follow(now);
+        if (devices.Count == 0) { Say(false, npcapProblem ?? "Нет доступных сетевых адаптеров"); return; }
 
         long frames;
         lock (gate) frames = pipelines.Values.Sum(p => p.FramesRead);
-        string way = windows is null ? "" : " через Windows";
-        Say(frames > 0, frames > 0 ? "Читаю бой" + way : "Подключаюсь к потоку" + way + "…");
+        Say(frames > 0, frames > 0 ? "Читаю бой" : "Подключаюсь к потоку…");
     }
 
     /// <summary>Why the capture library would not start, in words the user can act on.</summary>
@@ -80,7 +72,7 @@ public sealed class LiveCapture(CombatTracker tracker, FarmTracker farm, bool wi
             return "Npcap не установлен. Установите его с npcap.com и перезапустите метр";
         // the installer box "Restrict Npcap driver's access to Administrators only"
         if (Registry.GetValue(@"HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\npcap\Parameters", "AdminOnly", 0) is int and not 0
-            && !WindowsCapture.IsAdmin)
+            && !new WindowsPrincipal(WindowsIdentity.GetCurrent()).IsInRole(WindowsBuiltInRole.Administrator))
             return "Npcap пускает только администратора: запустите метр от имени администратора";
         return "Npcap не отвечает: " + error.GetBaseException().Message + ". Переустановите Npcap";
     }
@@ -101,12 +93,9 @@ public sealed class LiveCapture(CombatTracker tracker, FarmTracker farm, bool wi
                 tracker.ForgetMe();
             }
         }
-        if (connections.Count == 0) { windows?.Dispose(); windows = null; return; }
+        if (connections.Count == 0) return;
 
-        if (windows is null && !windowsOnly) OpenNpcap(connections);
-        // Windows' own capture sees all the traffic of the computer, so it is opened once and not refiltered.
-        // Only on request for now: with the firewall on, Windows hides the server's packets from it.
-        if (windowsOnly && windows is null) windows = WindowsCapture.Open(OnWindowsPacket);
+        OpenNpcap(connections);
         followed = connections;
     }
 
@@ -142,15 +131,6 @@ public sealed class LiveCapture(CombatTracker tracker, FarmTracker farm, bool wi
             var raw = e.GetPacket();
             Accept(raw.Timeval.Date, Packet.ParsePacket(raw.LinkLayerType, raw.Data));
         }
-        catch (Exception) { /* a broken packet must not stop the capture thread */ }
-    }
-
-    /// <summary>A raw socket gives the IP packet itself, without the Ethernet frame around it.</summary>
-    private void OnWindowsPacket(DateTime time, byte[] buffer, int length)
-    {
-        // TCP over IPv4 only (version 4, protocol 6): the rest of the computer's traffic is dropped before it is parsed
-        if (length < 40 || buffer[0] >> 4 != 4 || buffer[9] != 6) return;
-        try { Accept(time, new IPv4Packet(new PacketDotNet.Utils.ByteArraySegment(buffer[..length]))); }
         catch (Exception) { /* a broken packet must not stop the capture thread */ }
     }
 
