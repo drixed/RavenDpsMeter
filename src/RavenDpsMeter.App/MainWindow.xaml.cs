@@ -39,7 +39,7 @@ public partial class MainWindow : Window
 
         if (replay is null)
         {
-            capture = new LiveCapture(tracker, farm);
+            capture = new LiveCapture(tracker, farm, Environment.GetCommandLineArgs().Contains("--windows"));
             capture.Start();
         }
         else
@@ -124,9 +124,9 @@ public partial class MainWindow : Window
         // who the meter takes for you: if it is someone else, your hits count as a stranger's
         var me = tracker.Me;
         StatusText.Text = (capture?.Status ?? "Просмотр записи") + (me is { } id ? " · вы: " + (tracker.NameOf(id) ?? data.SeenNames.GetValueOrDefault(Key(id)) ?? $"Игрок {Key(id)[^3..]}") : " · ищу вас");
-        StatusText.ToolTip = me is not { } who ? "Метр ещё не знает, кто из игроков вы. Узнает по вашим первым ударам"
+        StatusText.ToolTip = (capture is { Ok: false } c ? c.Status + "\n\n" : "") + (me is not { } who ? "Метр ещё не знает, кто из игроков вы. Узнает по вашим первым ударам"
             : $"Метр считает вами: {tracker.NameOf(who) ?? data.SeenNames.GetValueOrDefault(Key(who)) ?? "имя не пришло"} ({Key(who)})\n" +
-              $"Отряд: {tracker.PartyOf(who) switch { null => "игра ещё не прислала", 0 => "без отряда", var p => p.Value.ToString("X") }}";
+              $"Отряд: {tracker.PartyOf(who) switch { null => "игра ещё не прислала", 0 => "без отряда", var p => p.Value.ToString("X") }}");
         Light.Fill = (Brush)FindResource(capture is null || capture.Ok ? "Accent" : "Dim");
         Bottom.Visibility = Look.Status || newRelease is not null ? Visibility.Visible : Visibility.Collapsed;
         LastSkill.Visibility = tab == Tab.Fight && tracker.LastOwnSkill is not null ? Visibility.Visible : Visibility.Collapsed;
