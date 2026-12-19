@@ -8,6 +8,17 @@ public class ProtocolTests
 {
     private static AttackPacket Parse(string hex) => DamageParser.Parse(Convert.FromHexString(hex))!;
 
+    [Theory]
+    [InlineData(Packets.TwoTargets, 1.89)]
+    [InlineData(Packets.AddedDamage, 4.30)]
+    [InlineData(Packets.Critical, 2.57)]
+    [InlineData(Packets.MonsterHitsPlayer, 1.89)] // the monster stands where the player hit it
+    public void Distance_is_metres_from_the_attacker_to_the_target(string hex, double metres) =>
+        Assert.Equal(metres, Parse(hex).Distance!.Value, 2);
+
+    [Fact]
+    public void Distance_is_unknown_without_a_target() => Assert.Null(Parse(Packets.NoDamage).Distance);
+
     private static byte[] MakeFrame(ushort opcode, byte[] payload, bool pack = false)
     {
         byte[] body = payload;

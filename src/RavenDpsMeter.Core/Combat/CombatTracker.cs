@@ -3,8 +3,9 @@ using RavenDpsMeter.Core.Protocol;
 namespace RavenDpsMeter.Core.Combat;
 
 /// <param name="Source">In received damage the player who dealt it; 0 for monsters and everywhere else.</param>
+/// <param name="Range">Metres from the attacker to the target, on average over <paramref name="Casts"/> casts; 0 if none was measured.</param>
 public sealed record SkillRow(ulong SkillId, long Damage, int Hits, int Crits, double Share, long Biggest, int Strong, int DoubleStrong,
-    long Absorbed, ulong Source);
+    long Absorbed, ulong Source, double Range = 0, double MaxRange = 0, int Casts = 0, double LastRange = 0);
 public sealed record PlayerRow(ulong Id, string? Name, int ClassId, bool IsMe, long Damage, int Hits, int Crits, double Dps, double Share,
     IReadOnlyList<SkillRow> Skills, IReadOnlyList<SkillRow> Taken, Side Side)
 {
@@ -62,7 +63,14 @@ public sealed class CombatTracker(TimeSpan idleLimit)
     /// <summary>A fight ends after this long without damage; it can be changed while the meter runs.</summary>
     public TimeSpan IdleLimit { get; set; } = idleLimit;
 
-    private sealed class SkillTotal { public long Damage, Biggest, Absorbed; public int Hits, Crits, Strong, DoubleStrong; }
+    private sealed class SkillTotal
+    {
+        public long Damage, Biggest, Absorbed;
+        public int Hits, Crits, Strong, DoubleStrong;
+        public double RangeSum, MaxRange, LastRange;
+        public int Casts;
+        public AttackPacket? Measured; // a packet with several targets or parts is one cast
+    }
     private sealed class Fighter
     {
         public readonly Dictionary<(ulong Source, ulong Skill), SkillTotal> Dealt = [], Taken = [];
@@ -203,15 +211,15 @@ public sealed class CombatTracker(TimeSpan idleLimit)
                     if (byPlayer && toPlayer)
                     {
                         var brawl = Brawling(time, record.Source, hit.Target);
-                        if (record.Amount > 0) Deal(In(brawl.Players, record.Source), time, packet.SkillId, record, hit);
-                        Add(In(brawl.Players, hit.Target).Taken, (record.Source, packet.SkillId), record, hit);
+                        if (record.Amount > 0) Deal(In(brawl.Players, record.Source), time, packet, record, hit);
+                        Add(In(brawl.Players, hit.Target).Taken, (record.Source, packet.SkillId), record, hit, packet);
                         brawl.Count((record.Source, hit.Target), record.Amount, record.Kind == 1 ? 1 : 0, time);
                     }
                     var fight = byPlayer && toPlayer ? players : monsters;
                     if (!Enter(fight, time, byPlayer && Belongs(fight, record.Source) || toPlayer && Belongs(fight, hit.Target))) continue;
 
-                    if (byPlayer && record.Amount > 0) Deal(Fighting(fight, record.Source), time, packet.SkillId, record, hit);
-                    if (toPlayer) Add(Fighting(fight, hit.Target).Taken, (byPlayer ? record.Source : 0, packet.SkillId), record, hit);
+                    if (byPlayer && record.Amount > 0) Deal(Fighting(fight, record.Source), time, packet, record, hit);
+                    if (toPlayer) Add(Fighting(fight, hit.Target).Taken, (byPlayer ? record.Source : 0, packet.SkillId), record, hit, packet);
                 }
         }
     }
@@ -243,7 +251,7 @@ public sealed class CombatTracker(TimeSpan idleLimit)
         return true;
     }
 
-    private static void Deal(Fighter dealer, DateTime time, ulong skill, DamageRecord record, TargetHit hit)
+    private static void Deal(Fighter dealer, DateTime time, AttackPacket packet, DamageRecord record, TargetHit hit)
     {
         if (dealer.Dealt.Count == 0) dealer.First = dealer.Last = time;
         if (time > dealer.Last)
@@ -251,7 +259,7 @@ public sealed class CombatTracker(TimeSpan idleLimit)
             dealer.Active += time - dealer.Last < ActiveGap ? time - dealer.Last : ActiveGap;
             dealer.Last = time;
         }
-        Add(dealer.Dealt, (0, skill), record, hit);
+        Add(dealer.Dealt, (0, packet.SkillId), record, hit, packet);
     }
 
     private static Fighter In(Dictionary<ulong, Fighter> fighters, ulong id)
@@ -328,9 +336,19 @@ public sealed class CombatTracker(TimeSpan idleLimit)
         return fighter;
     }
 
-    private static void Add(Dictionary<(ulong Source, ulong Skill), SkillTotal> totals, (ulong Source, ulong Skill) how, DamageRecord record, TargetHit hit)
+    private static void Add(Dictionary<(ulong Source, ulong Skill), SkillTotal> totals, (ulong Source, ulong Skill) how, DamageRecord record, TargetHit hit,
+        AttackPacket packet)
     {
         if (!totals.TryGetValue(how, out var skill)) totals[how] = skill = new SkillTotal();
+        // only a hit of the caster himself: a tick of damage over time is not a cast
+        if (packet.Distance is { } distance && record.Kind == 1 && record.Source == packet.Attacker && !ReferenceEquals(skill.Measured, packet))
+        {
+            skill.Measured = packet;
+            skill.RangeSum += distance;
+            skill.MaxRange = Math.Max(skill.MaxRange, distance);
+            skill.LastRange = distance;
+            skill.Casts++;
+        }
         skill.Damage += record.Amount;
         skill.Absorbed += record.Absorbed;
         skill.Biggest = Math.Max(skill.Biggest, record.Amount);
@@ -431,6 +449,10 @@ public sealed class CombatTracker(TimeSpan idleLimit)
         sum.Crits += add.Crits;
         sum.Strong += add.Strong;
         sum.DoubleStrong += add.DoubleStrong;
+        sum.RangeSum += add.RangeSum;
+        sum.MaxRange = Math.Max(sum.MaxRange, add.MaxRange);
+        sum.Casts += add.Casts;
+        if (add.Casts > 0) sum.LastRange = add.LastRange;
     }
 
     private static List<SkillRow> Skills(Dictionary<(ulong Source, ulong Skill), SkillTotal> totals)
@@ -438,6 +460,7 @@ public sealed class CombatTracker(TimeSpan idleLimit)
         double damage = Math.Max(1, totals.Values.Sum(s => s.Damage));
         return totals.OrderByDescending(s => s.Value.Damage)
             .Select(s => new SkillRow(s.Key.Skill, s.Value.Damage, s.Value.Hits, s.Value.Crits, s.Value.Damage / damage, s.Value.Biggest,
-                s.Value.Strong, s.Value.DoubleStrong, s.Value.Absorbed, s.Key.Source)).ToList();
+                s.Value.Strong, s.Value.DoubleStrong, s.Value.Absorbed, s.Key.Source,
+                s.Value.Casts == 0 ? 0 : s.Value.RangeSum / s.Value.Casts, s.Value.MaxRange, s.Value.Casts, s.Value.LastRange)).ToList();
     }
 }

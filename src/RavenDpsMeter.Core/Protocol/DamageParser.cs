@@ -44,6 +44,12 @@ public readonly record struct PartyMark(ulong Player, ulong Party, ulong Until);
 public sealed record AttackPacket(ulong Attacker, ulong Target, ulong SkillId, IReadOnlyList<TargetHit> Hits)
 {
     public IReadOnlyList<PartyMark> Parties { get; init; } = [];
+
+    /// <summary>
+    /// Metres on the ground from the attacker to the target the skill was cast at; null for a cast on oneself or when the
+    /// packet has no position of either. Coordinates are in centimetres, as in Unreal.
+    /// </summary>
+    public double? Distance { get; init; }
 }
 
 /// <summary>
@@ -80,7 +86,24 @@ public static class DamageParser
             }
             hits.Add(new TargetHit(U64(block, 0), block[8], hp, version, damage));
         }
-        return new AttackPacket(attacker, U64(p, 8), U64(p, 20), hits) { Parties = FindParties(p) };
+        ulong target = U64(p, 8);
+        return new AttackPacket(attacker, target, U64(p, 20), hits) { Parties = FindParties(p), Distance = Distance(p, starts, attacker, target) };
+    }
+
+    /// <summary>On recordings the attacker's own block comes first, and the target's is there in three packets of four.</summary>
+    private static double? Distance(ReadOnlySpan<byte> p, List<int> starts, ulong attacker, ulong target)
+    {
+        if (target == attacker || !ActorId.IsActor(target)) return null;
+        (float X, float Y)? from = null, to = null;
+        foreach (int at in starts)
+        {
+            ulong id = U64(p, at);
+            var spot = (BinaryPrimitives.ReadSingleLittleEndian(p[(at + 9)..]), BinaryPrimitives.ReadSingleLittleEndian(p[(at + 13)..]));
+            if (id == attacker) from ??= spot;
+            else if (id == target) to ??= spot;
+        }
+        if (from is not { } a || to is not { } b) return null;
+        return Math.Sqrt(Math.Pow(a.X - b.X, 2) + Math.Pow(a.Y - b.Y, 2)) / 100;
     }
 
     /// <summary>

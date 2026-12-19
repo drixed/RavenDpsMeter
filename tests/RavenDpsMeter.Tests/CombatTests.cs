@@ -12,6 +12,33 @@ public class CombatTests
     private static AttackPacket Attack(ulong who, ulong skill, uint damage, ulong target = Wolf, byte flags = 0x10, params DamageRecord[] added) =>
         new(who, target, skill, [new TargetHit(target, flags, null, null, [new DamageRecord(who, 1, damage), .. added])]);
 
+    [Fact]
+    public void Range_counts_each_cast_once_and_no_ticks()
+    {
+        const ulong Bear = 0x1000B0000009BA70;
+        // one cast hitting two monsters, then a tick of damage over time far away, then a closer cast
+        tracker.OnAttack(T0, new AttackPacket(Anna, Wolf, 104000021,
+            [new TargetHit(Wolf, 0x10, null, null, [new DamageRecord(Anna, 1, 100)]), new TargetHit(Bear, 0x10, null, null, [new DamageRecord(Anna, 1, 100)])]) { Distance = 8 });
+        tracker.OnAttack(T0.AddSeconds(1), new AttackPacket(Anna, Wolf, 104000021,
+            [new TargetHit(Wolf, 0x10, null, null, [new DamageRecord(Anna, 2, 10)])]) { Distance = 30 });
+        tracker.OnAttack(T0.AddSeconds(2), Attack(Anna, 104000021, 100) with { Distance = 4 });
+
+        var skill = tracker.Snapshot(T0.AddSeconds(2)).Players.Single().Skills.Single();
+        Assert.Equal((2, 6.0, 8.0, 4.0), (skill.Casts, skill.Range, skill.MaxRange, skill.LastRange));
+    }
+
+    [Fact]
+    public void Opponent_range_is_how_far_they_hit_the_party_from()
+    {
+        tracker.OnMe(Anna);
+        tracker.OnAttack(T0, Attack(Anna, 103000021, 500, target: Boris) with { Distance = 3 });
+        tracker.OnAttack(T0.AddSeconds(1), Attack(Boris, 103000021, 400, target: Anna) with { Distance = 7 });
+
+        var fight = tracker.Snapshot(T0.AddSeconds(1), FightKind.Players);
+        Assert.Equal(3, fight.Players.Single(p => p.IsMe).Skills.Single().MaxRange);
+        Assert.Equal(7, fight.Opponents.Single().Skills.Single().MaxRange);
+    }
+
     [Theory]
     [InlineData(108000121, "Liston: Harvest")]
     [InlineData(108000123, "Liston: Harvest")]

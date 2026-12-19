@@ -183,11 +183,11 @@ public partial class MainWindow
     /// <summary>Skills with the column they are sorted by; a click on the heading picks the next column.</summary>
     private StackPanel SkillTable(List<FightSkill> skills, Color color)
     {
-        string[] names = ["урон", "сред.", "удары", "крит"];
+        string[] names = ["урон", "сред.", "удары", "крит", "дальн."];
         names[(int)skillOrder] += " ↓";
-        var heading = TableLine("Скилл", null, color, 2, names);
+        var heading = TableLine("Скилл", null, color, 2, names, range: 4);
         heading.Cursor = System.Windows.Input.Cursors.Hand;
-        heading.ToolTip = "Нажмите, чтобы сортировать по другому столбцу: урон, средний удар, число ударов, доля критов";
+        heading.ToolTip = "Нажмите, чтобы сортировать по другому столбцу: урон, средний удар, число ударов, доля критов\n\n" + RangeHelp;
         heading.MouseLeftButtonDown += (_, e) => { e.Handled = true; skillOrder = (SkillOrder)(((int)skillOrder + 1) % 4); Render(); };
         var table = Stack(heading);
         table.Margin = new Thickness(0, 10, 0, 0);
@@ -202,11 +202,13 @@ public partial class MainWindow
         foreach (var skill in sorted)
         {
             var line = TableLine(SkillName(skill.Skill), skill.Damage / total, color, 2,
-                [Short(skill.Damage), skill.Hits == 0 ? "–" : Short(skill.Average), $"×{skill.Hits}", Percent(skill.Crits, skill.Hits)]);
+                [Short(skill.Damage), skill.Hits == 0 ? "–" : Short(skill.Average), $"×{skill.Hits}", Percent(skill.Crits, skill.Hits),
+                 Range(skill.Range, skill.MaxRange, skill.Casts)], range: 4);
             line.ToolTip = $"{SkillName(skill.Skill)}\nУрон: {Number(skill.Damage)}, доля {Share(skill.Damage / total)}\n" +
                            $"Средний удар: {Number((long)skill.Average)}, самый сильный: {Number(skill.Biggest)}\n" +
                            $"Ударов: {skill.Hits}, крит: {Percent(skill.Crits, skill.Hits)}\n" +
                            $"Сильный: {Percent(skill.Strong, skill.Hits)}, двойной: {Percent(skill.DoubleStrong, skill.Hits)}\n" +
+                           $"{RangeTip(skill.Range, skill.MaxRange, skill.Casts)}\n" +
                            $"Номер в игре: {skill.Skill}\nПравый клик – назвать скилл";
             line.MouseRightButtonUp += (_, _) => RenameSkill(skill.Skill);
             table.Children.Add(line);

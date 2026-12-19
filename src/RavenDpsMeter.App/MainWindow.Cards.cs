@@ -123,15 +123,15 @@ public partial class MainWindow
     /// <summary>A line of the table inside a card. <paramref name="part"/> is null for the heading.</summary>
     private StackPanel TableLine(string name, double? part, Color color, params string[] columns) => TableLine(name, part, color, 1, columns);
 
-    /// <summary>The first <paramref name="wide"/> columns get room for long numbers.</summary>
-    private StackPanel TableLine(string name, double? part, Color color, int wide, string[] columns)
+    /// <summary>The first <paramref name="wide"/> columns get room for long numbers, the column <paramref name="range"/> for two.</summary>
+    private StackPanel TableLine(string name, double? part, Color color, int wide, string[] columns, int range = -1)
     {
         bool heading = part is null;
         var line = new DockPanel();
         for (int i = columns.Length - 1; i >= 0; i--)
         {
             var cell = Text(columns[i], heading ? 11 : 12.5, dim: heading || i > 0);
-            (cell.Width, cell.TextAlignment) = (i < wide ? 66 : 44, TextAlignment.Right);
+            (cell.Width, cell.TextAlignment) = (i < wide ? 66 : i == range ? 56 : 44, TextAlignment.Right);
             DockPanel.SetDock(cell, Dock.Right);
             line.Children.Add(cell);
         }
@@ -146,6 +146,21 @@ public partial class MainWindow
         }
         return table;
     }
+
+    /// <summary>Average and longest distance to the target, in metres: "4.3/9", "12/15".</summary>
+    private static string Range(double average, double longest, int casts) =>
+        casts == 0 ? "–" : $"{Metres(average)}/{Metres(longest)}";
+
+    private static string Metres(double value) => value.ToString(value < 9.95 ? "0.0" : "0", System.Globalization.CultureInfo.InvariantCulture);
+
+    private static string RangeTip(double average, double longest, int casts, double last = 0) => casts == 0
+        ? "Дальность: не измерена (удар по себе, урон со временем или в пакете нет позиции)"
+        : (last > 0 ? $"Последний каст: {Metres(last)} м до цели\n" : "") +
+          $"Дальность: в среднем {Metres(average)} м, самая большая {Metres(longest)} м, по {casts} кастам";
+
+    private const string RangeHelp = "дальн. – расстояние от бьющего до центра цели в момент удара, в метрах: среднее / самое большое.\n" +
+                                     "Показывает, откуда реально били, а не предел скилла: чем чаще бьёте с края, тем ближе максимум к пределу.\n" +
+                                     "У крупных монстров к нему добавляется их размер; по игрокам расстояние точнее";
 
     /// <summary>Choices side by side; the chosen one is filled.</summary>
     private WrapPanel Chips(params (string Text, bool Chosen, Action Pick)[] chips)
