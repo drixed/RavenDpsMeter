@@ -18,6 +18,9 @@ public partial class MainWindow
     /// <summary>The starts of the two measurements compared; empty means the latest two.</summary>
     private readonly List<DateTime> chosenProbes = [];
 
+    /// <summary>The saved measurements opened to see who hit you and with what.</summary>
+    private readonly HashSet<DateTime> openProbes = [];
+
     private void RenderDefense()
     {
         Hint.Text = "Нажмите «Начать замер» и получите 50–100 ударов от одних и тех же монстров или игрока, затем «Закончить».\n" +
@@ -47,33 +50,59 @@ public partial class MainWindow
         head.ToolTip = $"Справа – сколько обычных ударов (без крита и без Bash) от самого частого источника.\n" +
                        $"Около {GoodPlainHits} дают средний удар с точностью в несколько процентов";
         var content = Stack(head);
-        if (probe.Sources.Count > 0) content.Children.Add(SourceTable(probe));
+        if (probe.Sources.Count > 0) AddDetail(content, probe);
         var card = Card(content);
         card.BorderBrush = Paint(Hurt, 0x80);
         Rows.Children.Add(card);
     }
 
-    private StackPanel SourceTable(Probe probe)
+    /// <summary>
+    /// Everything a measurement holds: the damage taken in all, and each attack that hit you – who and with what, how hard,
+    /// how often it was a crit or a Bash. The plain hit is the figure the comparison uses.
+    /// </summary>
+    private void AddDetail(StackPanel content, Probe probe)
     {
-        var table = Stack(TableLine("От кого", null, Hurt, 1, ["обычный", "удары", "крит", "Bash"]));
-        table.Margin = new Thickness(0, 12, 0, 0);
-        double most = Math.Max(1, probe.Sources.Max(s => s.Hits));
-        foreach (var source in probe.Sources.Take(8))
+        long damage = probe.Sources.Sum(s => s.Damage), absorbed = probe.Sources.Sum(s => s.Absorbed);
+        int hits = probe.Hits;
+        string shield = absorbed > 0 ? $" · щит взял {Number(absorbed)}" : "";
+        string rate = probe.Seconds >= 1 ? $" · {Number((long)(damage / probe.Seconds))} в секунду" : "";
+        var summary = Text($"получено урона {Number(damage)}{shield}{rate}\n" +
+                           $"по вам: крит {Percent(probe.Sources.Sum(s => s.Crits), hits)} · Bash {Percent(probe.Sources.Sum(s => s.Strong - s.DoubleStrong), hits)}" +
+                           $" · Double Bash {Percent(probe.Sources.Sum(s => s.DoubleStrong), hits)}", 11.5, dim: true);
+        summary.ToolTip = "Весь урон по вам за замер: от монстров и игроков, вместе с уроном со временем.\n" +
+                          "Доли – от числа ударов: удар может быть и критом, и Bash сразу, поэтому они не складываются в 100 %";
+        content.Children.Add(Spaced(Wrapped(summary), 8));
+
+        var players = probe.Sources.Where(s => s.Attacker.Length > 0).Select(s => s.Attacker).Distinct().Count();
+        var heading = TableLine(players > 0 ? "Кто и чем бил" : "Чем били", null, Hurt, 1, ["урон", "раз", "сред.", "крит"]);
+        heading.ToolTip = "урон – сколько всего нанесла эта атака по вам\nраз – сколько раз она попала\n" +
+                          "сред. – средний обычный удар: без крита и без Bash, вместе со щитом. По нему сравнивается броня\n" +
+                          "крит – какая доля ударов была критами\nПравый клик по строке – назвать атаку";
+        var table = Stack(heading);
+        table.Margin = new Thickness(0, 10, 0, 0);
+        var sources = probe.Sources.OrderByDescending(s => s.Damage).ToList();
+        double most = Math.Max(1, sources[0].Damage);
+        foreach (var source in sources.Take(30))
         {
-            var line = TableLine(SourceName(source), source.Hits / most, Hurt, 1,
-                [source.Plain == 0 ? "–" : Number((long)source.PlainAverage), $"×{source.Hits}", Percent(source.Crits, source.Hits), Percent(source.Strong, source.Hits)]);
+            var line = TableLine(SourceName(source), source.Damage / most, Hurt, 1,
+                [Number(source.Damage), source.Hits == 0 ? "–" : $"×{source.Hits}", source.Plain == 0 ? "–" : Number((long)source.PlainAverage),
+                 source.Hits == 0 ? "–" : Percent(source.Crits, source.Hits)]);
             line.ToolTip = SourceTip(source);
+            line.MouseRightButtonUp += (_, _) => RenameSkill(source.Skill);
             table.Children.Add(line);
         }
-        return table;
+        if (sources.Count > 30) table.Children.Add(Note($"и ещё {sources.Count - 30} – с небольшим уроном"));
+        content.Children.Add(table);
     }
 
     private string SourceTip(ProbeSource s) =>
         $"{SourceName(s)}\nУдаров: {s.Hits}, из них обычных: {s.Plain}\n" +
         $"Обычный удар в среднем: {Number((long)s.PlainAverage)} (разброс ±{Number((long)s.PlainSpread)})\n" +
+        (s.Biggest > 0 ? $"Самый сильный удар: {Number(s.Biggest)}\n" : "") +
         $"Крит: {Percent(s.Crits, s.Hits)}, Bash: {Percent(s.Strong - s.DoubleStrong, s.Hits)}, Double Bash: {Percent(s.DoubleStrong, s.Hits)}\n" +
         $"Всего урона: {Number(s.Damage)}, щит поглотил: {Number(s.Absorbed)}\n" +
-        "Обычный удар считается вместе с тем, что взял щит, чтобы щит не путал сравнение брони";
+        "Обычный удар считается вместе с тем, что взял щит, чтобы щит не путал сравнение брони\n" +
+        $"Номер в игре: {s.Skill}. Правый клик – назвать атаку";
 
     private string SourceName(ProbeSource s) =>
         s.Attacker.Length == 0 ? SkillName(s.Skill)
@@ -138,11 +167,24 @@ public partial class MainWindow
     private void AddProbe(Probe probe, (Probe Before, Probe After)? pair)
     {
         string mark = pair is var (a, b) ? probe == a ? "1" : probe == b ? "2" : "" : "";
-        var head = Head(null, probe.Name, When(probe.Start), Text($"{probe.Hits} ударов · обычных {probe.Plain} · {Time(probe.Seconds)}", 12, dim: true),
-            Text(mark, 18, strong: true));
-        head.ToolTip = "Левый клик – выбрать для сравнения (сравниваются два выбранных, по умолчанию последние)\nПравый клик – переименовать или удалить";
+        bool open = openProbes.Contains(probe.Start);
+        // the number on the right picks the measurement for the comparison; the rest of the line opens it
+        var pick = mark.Length > 0 ? Text(mark, 18, strong: true) : Text("сравнить", 11.5, dim: true);
+        pick.VerticalAlignment = VerticalAlignment.Center;
+        pick.Padding = new Thickness(8, 2, 0, 2);
+        pick.ToolTip = mark.Length > 0
+            ? $"Замер {mark} в сравнении. Нажмите, чтобы убрать его и выбрать другой"
+            : "Выбрать для сравнения: сравниваются два выбранных замера, по умолчанию последние";
+        var head = Head(null, probe.Name, When(probe.Start), Text($"{probe.Hits} ударов · обычных {probe.Plain} · {Time(probe.Seconds)}", 12, dim: true), pick);
+        head.ToolTip = (open ? "Левый клик – свернуть" : "Левый клик – посмотреть, кто и чем бил") + "\nПравый клик – переименовать или удалить";
         head.MouseLeftButtonDown += (_, _) =>
         {
+            if (!openProbes.Remove(probe.Start)) openProbes.Add(probe.Start);
+            Render();
+        };
+        pick.MouseLeftButtonDown += (_, e) =>
+        {
+            e.Handled = true; // not an open as well
             if (!chosenProbes.Remove(probe.Start))
             {
                 if (chosenProbes.Count == 0 && pair is var (x, y)) chosenProbes.AddRange([x.Start, y.Start]);
@@ -154,7 +196,7 @@ public partial class MainWindow
         };
         head.MouseRightButtonUp += (_, _) => RenameProbe(probe);
         var content = Stack(head);
-        if (mark.Length > 0 && probe.Sources.Count > 0) content.Children.Add(SourceTable(probe));
+        if (open && probe.Sources.Count > 0) AddDetail(content, probe);
         var card = Card(content);
         if (mark.Length > 0) card.BorderBrush = Paint(Accent, 0x60);
         Rows.Children.Add(card);
@@ -191,10 +233,11 @@ public partial class MainWindow
     }
 
     private const string Legend =
-        "обычный – средний удар по вам без крита и без Bash: по нему видно, сколько срезает броня\n" +
+        "сред. – средний обычный удар по вам, то есть без крита и без Bash: по нему видно, сколько срезает броня\n" +
         "крит – доля ударов по вам, которые были критами (примерно вдвое сильнее)\n" +
         "Bash – доля ударов с Bash или Double Bash: к урону добавлена постоянная прибавка\n" +
-        "изм. – насколько изменился обычный удар; минус – урона по вам стало меньше";
+        "было, стало – средний обычный удар в двух замерах; изм. – на сколько он изменился, минус – урона по вам стало меньше\n" +
+        "Нажмите на замер, чтобы увидеть, кто и чем вас бил";
 
     private static string Signed(double change) => (change * 100).ToString("+0.0;−0.0;0.0", Ru) + " %";
 

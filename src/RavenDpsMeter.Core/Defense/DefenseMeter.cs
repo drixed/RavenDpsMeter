@@ -14,6 +14,8 @@ public sealed class ProbeSource
     public int DoubleStrong { get; set; }
     public long Damage { get; set; }
     public long Absorbed { get; set; }
+    /// <summary>The biggest single hit, with what the shield took; 0 in measurements kept before version 1.9.</summary>
+    public long Biggest { get; set; }
 
     /// <summary>Hits neither critical nor strong, with what the shield took: the plain measure of armour.</summary>
     public int Plain { get; set; }
@@ -103,7 +105,7 @@ public sealed class DefenseMeter
             Sources = sources.Values.OrderByDescending(s => s.Hits).Select(s => new ProbeSource
             {
                 Skill = s.Skill, Attacker = s.Attacker, Hits = s.Hits, Crits = s.Crits, Strong = s.Strong, DoubleStrong = s.DoubleStrong,
-                Damage = s.Damage, Absorbed = s.Absorbed, Plain = s.Plain, PlainSum = s.PlainSum, PlainSquares = s.PlainSquares
+                Damage = s.Damage, Absorbed = s.Absorbed, Biggest = s.Biggest, Plain = s.Plain, PlainSum = s.PlainSum, PlainSquares = s.PlainSquares
             }).ToList()
         };
     }
@@ -128,6 +130,7 @@ public sealed class DefenseMeter
                     source.Absorbed += record.Absorbed;
                     if (record.Kind != 1) continue; // a tick or an added part is not a hit of its own
                     source.Hits++;
+                    source.Biggest = Math.Max(source.Biggest, record.Amount + record.Absorbed);
                     if (hit.IsCritical) source.Crits++;
                     if (hit.Strength > 0) source.Strong++;
                     if (hit.Strength == 2) source.DoubleStrong++;

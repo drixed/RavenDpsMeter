@@ -34,6 +34,7 @@ public class DefenseTests
         Assert.Equal((4, 1, 1, 630L, 40L), (bite.Hits, bite.Crits, bite.Strong, bite.Damage, bite.Absorbed));
         Assert.Equal((2, 100.0, 0.0), (bite.Plain, bite.PlainAverage, bite.PlainSpread));
         Assert.Equal(Rival.ToString("X16"), probe.Sources.Single(s => s.Skill == Slash).Attacker);
+        Assert.Equal(300, bite.Biggest); // the tick of 20 and the shielded 60+40 are smaller
     }
 
     [Fact]
