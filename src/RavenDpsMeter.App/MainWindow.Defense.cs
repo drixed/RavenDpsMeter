@@ -28,6 +28,9 @@ public partial class MainWindow
         if (running is not null) AddRunning(running);
         else if (history.Probes.Count == 0) { ShowHint(); return; }
         if (running is null) Clock.Text = $"Замеров: {history.Probes.Count}";
+        var legend = Note(Legend);
+        legend.Margin = new Thickness(3, 0, 6, 9);
+        Rows.Children.Add(legend);
 
         var pair = ChosenPair();
         if (pair is var (before, after)) AddComparison(DefenseMeter.Compare(before, after));
@@ -52,7 +55,7 @@ public partial class MainWindow
 
     private StackPanel SourceTable(Probe probe)
     {
-        var table = Stack(TableLine("От кого", null, Hurt, 1, ["обычный", "удары", "крит", "сил."]));
+        var table = Stack(TableLine("От кого", null, Hurt, 1, ["обычный", "удары", "крит", "сильн."]));
         table.Margin = new Thickness(0, 12, 0, 0);
         double most = Math.Max(1, probe.Sources.Max(s => s.Hits));
         foreach (var source in probe.Sources.Take(8))
@@ -186,6 +189,12 @@ public partial class MainWindow
         SaveHistory(tell: true);
         Render();
     }
+
+    private const string Legend =
+        "обычный – средний удар по вам без крита и без сильного удара: по нему видно, сколько срезает броня\n" +
+        "крит – доля ударов по вам, которые были критами (примерно вдвое сильнее)\n" +
+        "сильн. – доля сильных ударов: к урону добавлена постоянная прибавка\n" +
+        "изм. – насколько изменился обычный удар; минус – урона по вам стало меньше";
 
     private static string Signed(double change) => (change * 100).ToString("+0.0;−0.0;0.0", Ru) + " %";
 
