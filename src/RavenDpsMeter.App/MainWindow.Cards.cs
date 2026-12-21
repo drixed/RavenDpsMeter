@@ -82,14 +82,15 @@ public partial class MainWindow
         return track;
     }
 
-    /// <summary>Kinds of hits, in the order of <see cref="Kinds"/>: plain, critical, strong, both. The same for every class.</summary>
+    /// <summary>Kinds of hits, in the order of <see cref="KindStats.Of"/>, named as in the game. The same colours for every class.</summary>
     private static readonly (string Name, Color Color)[] HitKinds =
     [
         ("обычные", Color.FromRgb(0x8A, 0x96, 0xA6)), ("криты", Color.FromRgb(0xE8, 0xC8, 0x72)),
-        ("сильные", Color.FromRgb(0xA9, 0x8B, 0xFF)), ("крит и сильный сразу", Color.FromRgb(0xFF, 0x7A, 0x59))
+        ("Bash", Color.FromRgb(0xA9, 0x8B, 0xFF)), ("Double Bash", Color.FromRgb(0xE5, 0x7B, 0xD3)), ("крит + Bash", Color.FromRgb(0xFF, 0x7A, 0x59))
     ];
 
-    private static long[] Kinds(long damage, long crit, long strong, long both) => [Math.Max(0, damage - crit - strong - both), crit, strong, both];
+    private static long[] Kinds(long damage, long crit, long strong, long both, long twice) =>
+        [Math.Max(0, damage - crit - strong - both), crit, Math.Max(0, strong - twice), twice, both];
 
     /// <summary>A bar like <see cref="Track"/>, its filled part split by the damage of each kind of hit.</summary>
     private Grid SplitTrack(double part, long[] kinds, double height, double above)
@@ -126,8 +127,9 @@ public partial class MainWindow
             legend.Inlines.Add($"{HitKinds[k].Name} {Share(kinds[k] / total)}");
         }
         legend.ToolTip = "Доля урона по видам ударов, а не доля ударов:\n" +
-                         "обычные – без крита и без сильного удара; криты – критические, но не сильные;\n" +
-                         "сильные – с прибавкой к урону, но не криты;\nкрит и сильный сразу – удар, который и критический (×2), и сильный (с прибавкой); считается отдельно, чтобы не попасть дважды.\n" +
+                         "обычные – без крита и без Bash; криты – критические, но без Bash;\n" +
+                         "Bash – к урону добавлена прибавка; Double Bash – прибавка дважды (оба без крита);\n" +
+                         "крит + Bash – удар, который и критический (×2), и с Bash или Double Bash; считается отдельно, чтобы не попасть дважды.\n" +
                          "Урон со временем и добавки к удару идут вместе с ударом, к которому пришли.\n" +
                          "Полоска под каждым скиллом разделена теми же цветами";
         return legend;

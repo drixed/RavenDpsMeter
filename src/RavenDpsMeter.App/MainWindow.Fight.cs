@@ -185,11 +185,12 @@ public partial class MainWindow
 
     private StackPanel Skills(PlayerRow player, Color color)
     {
-        var summary = Text($"удары: крит {Percent(player.Crits, player.Hits)} · сильный {Percent(player.Strong, player.Hits)} · двойной {Percent(player.DoubleStrong, player.Hits)}", 11.5, dim: true);
-        summary.ToolTip = "Доля ударов. Сильный удар добавляет к урону постоянную прибавку, двойной – две.\nДвойные входят и в сильные. Крит считается отдельно";
+        var summary = Text($"удары: крит {Percent(player.Crits, player.Hits)} · Bash {Percent(player.Strong - player.DoubleStrong, player.Hits)} · Double Bash {Percent(player.DoubleStrong, player.Hits)}", 11.5, dim: true);
+        summary.ToolTip = "Доля ударов. Bash добавляет к урону постоянную прибавку, Double Bash – две.\nКрит считается отдельно: удар может быть и критом, и Bash сразу";
         var heading = TableLine("Чем бил", null, color, 1, ["урон ↓", "удары", "крит", "дальн.", "доля"], range: 3);
         heading.ToolTip = RangeHelp;
-        var all = Kinds(player.Damage, player.Skills.Sum(s => s.CritDamage), player.Skills.Sum(s => s.StrongDamage), player.Skills.Sum(s => s.BothDamage));
+        var all = Kinds(player.Damage, player.Skills.Sum(s => s.CritDamage), player.Skills.Sum(s => s.StrongDamage), player.Skills.Sum(s => s.BothDamage),
+            player.Skills.Sum(s => s.DoubleDamage));
         var table = Stack(heading, summary, Spaced(KindsLegend(all), 2));
         if (player.Side != Side.Opponent)
         {
@@ -201,11 +202,11 @@ public partial class MainWindow
         double best = Math.Max(1, player.Skills[0].Damage);
         foreach (var skill in player.Skills)
         {
-            var kinds = Kinds(skill.Damage, skill.CritDamage, skill.StrongDamage, skill.BothDamage);
+            var kinds = Kinds(skill.Damage, skill.CritDamage, skill.StrongDamage, skill.BothDamage, skill.DoubleDamage);
             var line = TableLine(SkillName(skill.SkillId), skill.Damage / best, color, 1,
                 [Number(skill.Damage), $"×{skill.Hits}", Percent(skill.Crits, skill.Hits), Range(skill.Range, skill.MaxRange, skill.Casts), Share(skill.Share)], range: 3, kinds: kinds);
             line.ToolTip = $"Попаданий: {skill.Hits}\nКрит: {Percent(skill.Crits, skill.Hits)}\n" +
-                           $"Сильный удар: {Percent(skill.Strong, skill.Hits)}, из них двойной: {Percent(skill.DoubleStrong, skill.Strong)}\n" +
+                           $"Bash: {Percent(skill.Strong - skill.DoubleStrong, skill.Hits)}, Double Bash: {Percent(skill.DoubleStrong, skill.Hits)}\n" +
                            $"Самый сильный: {Number(skill.Biggest)}\n{KindsTip(kinds)}\n{RangeTip(skill.Range, skill.MaxRange, skill.Casts, skill.LastRange)}\nНомер в игре: {skill.SkillId}\nЛевый клик – цифры по видам удара и последние касты, правый – назвать скилл";
             line.MouseRightButtonUp += (_, _) => RenameSkill(skill.SkillId);
             var key = (player.Id, skill.SkillId);
@@ -250,7 +251,7 @@ public partial class MainWindow
     {
         var line = new DockPanel { Margin = new Thickness(0, 3, 0, 0) };
         var damage = Text(Number(cast.Damage), 12.5);
-        damage.Foreground = Paint(HitKinds[cast.Critical ? cast.Strong ? 3 : 1 : cast.Strong ? 2 : 0].Color);
+        damage.Foreground = Paint(HitKinds[cast.Kind].Color);
         DockPanel.SetDock(damage, Dock.Right);
         line.Children.Add(damage);
         var time = Text(cast.Time.ToLocalTime().ToString("HH:mm:ss", Ru) + "  ", 11.5, dim: true);
@@ -259,15 +260,15 @@ public partial class MainWindow
         [
             .. cast.Hits == 0 ? ["урон со временем"] : (string[])[],
             .. cast.Critical ? ["крит"] : (string[])[],
-            .. cast.Strong ? ["сильный"] : (string[])[],
-            .. cast.Hits > 0 && !cast.Critical && !cast.Strong ? ["обычный"] : (string[])[],
+            .. cast.Bash switch { 1 => ["Bash"], 2 => ["Double Bash"], _ => (string[])[] },
+            .. cast.Hits > 0 && !cast.Critical && cast.Bash == 0 ? ["обычный"] : (string[])[],
             .. cast.Targets > 1 ? [$"{cast.Targets} {Plural(cast.Targets, "цель", "цели", "целей")}"] : (string[])[],
             .. cast.Distance is { } d ? [$"{Metres(d)} м"] : (string[])[]
         ];
         line.Children.Add(Text(string.Join(" · ", tags), 12));
         line.ToolTip = $"Каст в {cast.Time.ToLocalTime():HH:mm:ss}: {Number(cast.Damage)} урона" +
                        (cast.Hits > 0 ? $", {cast.Hits} {Plural(cast.Hits, "удар", "удара", "ударов")} по {cast.Targets} {Plural(cast.Targets, "цели", "целям", "целям")}" : "") +
-                       "\nЦвет числа – вид удара: серый – обычный, золотой – крит, фиолетовый – сильный, оранжевый – крит и сильный сразу";
+                       "\nЦвет числа – вид удара: серый – обычный, золотой – крит, фиолетовый – Bash, розовый – Double Bash, оранжевый – крит + Bash";
         return line;
     }
 
@@ -283,7 +284,7 @@ public partial class MainWindow
             var line = TableLine((skill.Source == 0 ? "" : PlayerName(skill.Source) + ": ") + SkillName(skill.SkillId), skill.Damage / best, Hurt,
                 Number(skill.Damage), $"×{skill.Hits}", Number(skill.Biggest), Share(skill.Share));
             line.ToolTip = $"Попаданий: {skill.Hits}\nМакс. удар: {Number(skill.Biggest)}\nПоглотил щит: {Number(skill.Absorbed)}\n" +
-                           $"Крит: {Percent(skill.Crits, skill.Hits)}\nСильный удар: {Percent(skill.Strong, skill.Hits)}\n" +
+                           $"Крит: {Percent(skill.Crits, skill.Hits)}\nBash: {Percent(skill.Strong - skill.DoubleStrong, skill.Hits)}, Double Bash: {Percent(skill.DoubleStrong, skill.Hits)}\n" +
                            $"Номер в игре: {skill.SkillId}\nПравый клик – назвать";
             line.MouseRightButtonUp += (_, _) => RenameSkill(skill.SkillId);
             table.Children.Add(line);

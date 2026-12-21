@@ -117,8 +117,8 @@ public partial class MainWindow
         if (openSummary)
         {
             int hits = mine.Sum(p => p.Hits);
-            content.Children.Add(Spaced(Wrapped(Text($"удары {Number(hits)} · крит {Percent(mine.Sum(p => p.Crits), hits)} · сильный {Percent(mine.Sum(p => p.Strong), hits)}" +
-                $" · двойной {Percent(mine.Sum(p => p.DoubleStrong), hits)}", 11.5, dim: true)), 8));
+            content.Children.Add(Spaced(Wrapped(Text($"удары {Number(hits)} · крит {Percent(mine.Sum(p => p.Crits), hits)} · Bash {Percent(mine.Sum(p => p.Strong - p.DoubleStrong), hits)}" +
+                $" · Double Bash {Percent(mine.Sum(p => p.DoubleStrong), hits)}", 11.5, dim: true)), 8));
             content.Children.Add(SkillTable(FightRecord.Sum(mine), Gold));
         }
         var card = Card(content, compact: true);
@@ -174,7 +174,7 @@ public partial class MainWindow
             return detail;
         }
         string active = p.Opponent ? "" : $" · бил {Time(p.ActiveSeconds)}";
-        detail.Children.Add(Wrapped(Text($"урон {Number(p.Damage)} · удары {Number(p.Hits)} · крит {Percent(p.Crits, p.Hits)} · сильный {Percent(p.Strong, p.Hits)}{active}", 11.5, dim: true)));
+        detail.Children.Add(Wrapped(Text($"урон {Number(p.Damage)} · удары {Number(p.Hits)} · крит {Percent(p.Crits, p.Hits)} · Bash {Percent(p.Strong - p.DoubleStrong, p.Hits)} · Double Bash {Percent(p.DoubleStrong, p.Hits)}{active}", 11.5, dim: true)));
         if (!p.Opponent) detail.Children.Add(Wrapped(Text($"получил {Number(p.Taken)}, щит поглотил {Number(p.Absorbed)}", 11.5, dim: true)));
         detail.Children.Add(SkillTable(p.Skills, color));
         return detail;
@@ -201,7 +201,7 @@ public partial class MainWindow
         double total = Math.Max(1, skills.Sum(s => s.Damage));
         foreach (var skill in sorted)
         {
-            var kinds = Kinds(skill.Damage, skill.CritDamage, skill.StrongDamage, skill.BothDamage);
+            var kinds = Kinds(skill.Damage, skill.CritDamage, skill.StrongDamage, skill.BothDamage, skill.DoubleDamage);
             bool split = skill.CritDamage + skill.StrongDamage + skill.BothDamage > 0; // older fights did not count it
             var line = TableLine(SkillName(skill.Skill), skill.Damage / total, color, 2,
                 [Short(skill.Damage), skill.Hits == 0 ? "–" : Short(skill.Average), $"×{skill.Hits}", Percent(skill.Crits, skill.Hits),
@@ -209,7 +209,7 @@ public partial class MainWindow
             line.ToolTip = $"{SkillName(skill.Skill)}\nУрон: {Number(skill.Damage)}, доля {Share(skill.Damage / total)}\n" +
                            $"Средний удар: {Number((long)skill.Average)}, самый сильный: {Number(skill.Biggest)}\n" +
                            $"Ударов: {skill.Hits}, крит: {Percent(skill.Crits, skill.Hits)}\n" +
-                           $"Сильный: {Percent(skill.Strong, skill.Hits)}, двойной: {Percent(skill.DoubleStrong, skill.Hits)}\n" +
+                           $"Bash: {Percent(skill.Strong - skill.DoubleStrong, skill.Hits)}, Double Bash: {Percent(skill.DoubleStrong, skill.Hits)}\n" +
                            (split ? KindsTip(kinds) + "\n" : "") +
                            $"{RangeTip(skill.Range, skill.MaxRange, skill.Casts)}\n" +
                            $"Номер в игре: {skill.Skill}\nПравый клик – назвать скилл";

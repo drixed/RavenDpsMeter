@@ -22,9 +22,14 @@ public class CombatTests
 
         var skill = tracker.Snapshot(T0).Players.Single().Skills.Single();
         Assert.Equal((100L, 200L, 200L, 400L), (skill.PlainDamage, skill.CritDamage, skill.StrongDamage, skill.BothDamage));
-        Assert.Equal([new(100, 1, 100), new(200, 1, 200), new(200, 1, 150), new(400, 1, 400)], skill.ByKind);
+        Assert.Equal([new(100, 1, 100), new(200, 1, 200), new(200, 1, 150), new(0, 0, 0), new(400, 1, 400)], skill.ByKind);
         Assert.Equal(4, skill.Recent.Count);
-        Assert.Equal(new SkillCast(T0, 200, 1, false, true, 1, null), skill.Recent[2]); // the added part belongs to its cast
+        Assert.Equal(new SkillCast(T0, 200, 1, false, 1, 1, null), skill.Recent[2]); // the added part belongs to its cast
+        Assert.Equal(2, skill.Recent[3].Bash);
+
+        tracker.OnAttack(T0, Attack(Anna, 104000021, 300, flags: 0x12)); // Double Bash
+        skill = tracker.Snapshot(T0).Players.Single().Skills.Single();
+        Assert.Equal((500L, 300L, new KindStats(300, 1, 300)), (skill.StrongDamage, skill.DoubleDamage, skill.ByKind[3]));
     }
 
     [Fact]
@@ -42,7 +47,7 @@ public class CombatTests
         tracker.Reset(FightKind.Monsters);
         tracker.OnAttack(T0.AddSeconds(60), new AttackPacket(Anna, Wolf, 104000021,
             [new TargetHit(Wolf, 0x30, null, null, [new DamageRecord(Anna, 1, 100)]), new TargetHit(Bear, 0x10, null, null, [new DamageRecord(Anna, 1, 50)])]) { Distance = 5 });
-        Assert.Equal(new SkillCast(T0.AddSeconds(60), 150, 2, true, false, 2, 5), tracker.Snapshot(T0.AddSeconds(60)).Players.Single().Skills.Single().Recent.Single());
+        Assert.Equal(new SkillCast(T0.AddSeconds(60), 150, 2, true, 0, 2, 5), tracker.Snapshot(T0.AddSeconds(60)).Players.Single().Skills.Single().Recent.Single());
     }
 
     [Fact]

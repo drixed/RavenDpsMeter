@@ -4,16 +4,17 @@ using RavenDpsMeter.Core.Protocol;
 namespace RavenDpsMeter.Core.Combat;
 
 /// <param name="Source">In received damage the player who dealt it; 0 for monsters and everywhere else.</param>
-/// <param name="CritDamage">Damage of critical hits that were not strong; <paramref name="BothDamage"/> of hits both critical and strong.</param>
+/// <param name="CritDamage">Damage of critical hits without a Bash; <paramref name="StrongDamage"/> of Bash and Double Bash hits that were not
+/// critical, <paramref name="DoubleDamage"/> of the Double Bash among them; <paramref name="BothDamage"/> of critical hits with a Bash.</param>
 /// <param name="Range">Metres from the attacker to the target, on average over <paramref name="Casts"/> casts; 0 if none was measured.</param>
 public sealed record SkillRow(ulong SkillId, long Damage, int Hits, int Crits, double Share, long Biggest, int Strong, int DoubleStrong,
     long Absorbed, ulong Source, double Range = 0, double MaxRange = 0, int Casts = 0, double LastRange = 0,
-    long CritDamage = 0, long StrongDamage = 0, long BothDamage = 0)
+    long CritDamage = 0, long StrongDamage = 0, long BothDamage = 0, long DoubleDamage = 0)
 {
     /// <summary>Damage of hits neither critical nor strong.</summary>
     public long PlainDamage => Damage - CritDamage - StrongDamage - BothDamage;
 
-    /// <summary>By kind of hit: plain, critical, strong, both.</summary>
+    /// <summary>By kind of hit: plain, critical, Bash, Double Bash, critical with a Bash (see <see cref="KindStats.Of"/>).</summary>
     public IReadOnlyList<KindStats> ByKind { get; init; } = [];
     /// <summary>The last casts, the oldest first.</summary>
     public IReadOnlyList<SkillCast> Recent { get; init; } = [];
@@ -22,12 +23,21 @@ public sealed record SkillRow(ulong SkillId, long Damage, int Hits, int Crits, d
 /// <param name="Damage">With ticks and added parts that came with hits of this kind; the hits counted are the hits themselves.</param>
 public readonly record struct KindStats(long Damage, int Hits, long Biggest)
 {
+    public const int Count = 5;
+
     public double Average => Hits == 0 ? 0 : (double)Damage / Hits;
+
+    /// <summary>0 plain, 1 critical, 2 Bash, 3 Double Bash, 4 critical with a Bash of either kind.</summary>
+    public static int Of(bool critical, int strength) => critical ? strength > 0 ? 4 : 1 : strength switch { 1 => 2, 2 => 3, _ => 0 };
 }
 
 /// <summary>One cast: everything one attack packet did, on all its targets.</summary>
 /// <param name="Hits">0 for a tick of damage over time.</param>
-public sealed record SkillCast(DateTime Time, long Damage, int Hits, bool Critical, bool Strong, int Targets, double? Distance);
+/// <param name="Bash">The strongest Bash among the hits: 0 none, 1 Bash, 2 Double Bash.</param>
+public sealed record SkillCast(DateTime Time, long Damage, int Hits, bool Critical, int Bash, int Targets, double? Distance)
+{
+    public int Kind => KindStats.Of(Critical, Bash);
+}
 public sealed record PlayerRow(ulong Id, string? Name, int ClassId, bool IsMe, long Damage, int Hits, int Crits, double Dps, double Share,
     IReadOnlyList<SkillRow> Skills, IReadOnlyList<SkillRow> Taken, Side Side)
 {
@@ -87,13 +97,13 @@ public sealed class CombatTracker(TimeSpan idleLimit)
 
     private sealed class SkillTotal
     {
-        public long Damage, Biggest, Absorbed, CritDamage, StrongDamage, BothDamage;
+        public long Damage, Biggest, Absorbed, CritDamage, StrongDamage, BothDamage, DoubleDamage;
         public int Hits, Crits, Strong, DoubleStrong;
         public double RangeSum, MaxRange, LastRange;
         public int Casts;
         public AttackPacket? Measured; // a packet with several targets or parts is one cast
-        public readonly long[] KindDamage = new long[4], KindBiggest = new long[4];
-        public readonly int[] KindHits = new int[4];
+        public readonly long[] KindDamage = new long[KindStats.Count], KindBiggest = new long[KindStats.Count];
+        public readonly int[] KindHits = new int[KindStats.Count];
         public readonly List<Cast> Recent = [];
         public AttackPacket? CastOf;
     }
@@ -102,7 +112,8 @@ public sealed class CombatTracker(TimeSpan idleLimit)
         public DateTime Time;
         public long Damage;
         public int Hits;
-        public bool Critical, Strong;
+        public bool Critical;
+        public int Bash;
         public readonly HashSet<ulong> Targets = [];
         public double? Distance;
     }
@@ -406,14 +417,15 @@ public sealed class CombatTracker(TimeSpan idleLimit)
         if (hit.IsCritical && hit.Strength > 0) skill.BothDamage += record.Amount;
         else if (hit.IsCritical) skill.CritDamage += record.Amount;
         else if (hit.Strength > 0) skill.StrongDamage += record.Amount;
-        int kind = hit.IsCritical ? hit.Strength > 0 ? 3 : 1 : hit.Strength > 0 ? 2 : 0;
+        if (!hit.IsCritical && hit.Strength == 2) skill.DoubleDamage += record.Amount;
+        int kind = KindStats.Of(hit.IsCritical, hit.Strength);
         skill.KindDamage[kind] += record.Amount;
         if (record.Kind != 1) return; // an added part is not a hit of its own
         skill.KindHits[kind]++;
         skill.KindBiggest[kind] = Math.Max(skill.KindBiggest[kind], record.Amount);
         cast.Hits++;
         cast.Critical |= hit.IsCritical;
-        cast.Strong |= hit.Strength > 0;
+        cast.Bash = Math.Max(cast.Bash, hit.Strength);
         cast.Targets.Add(hit.Target);
         skill.Hits++;
         if (hit.IsCritical) skill.Crits++;
@@ -514,11 +526,12 @@ public sealed class CombatTracker(TimeSpan idleLimit)
         sum.CritDamage += add.CritDamage;
         sum.StrongDamage += add.StrongDamage;
         sum.BothDamage += add.BothDamage;
+        sum.DoubleDamage += add.DoubleDamage;
         sum.RangeSum += add.RangeSum;
         sum.MaxRange = Math.Max(sum.MaxRange, add.MaxRange);
         sum.Casts += add.Casts;
         if (add.Casts > 0) sum.LastRange = add.LastRange;
-        for (int k = 0; k < 4; k++)
+        for (int k = 0; k < KindStats.Count; k++)
         {
             sum.KindDamage[k] += add.KindDamage[k];
             sum.KindHits[k] += add.KindHits[k];
@@ -536,10 +549,10 @@ public sealed class CombatTracker(TimeSpan idleLimit)
             .Select(s => new SkillRow(s.Key.Skill, s.Value.Damage, s.Value.Hits, s.Value.Crits, s.Value.Damage / damage, s.Value.Biggest,
                 s.Value.Strong, s.Value.DoubleStrong, s.Value.Absorbed, s.Key.Source,
                 s.Value.Casts == 0 ? 0 : s.Value.RangeSum / s.Value.Casts, s.Value.MaxRange, s.Value.Casts, s.Value.LastRange,
-                s.Value.CritDamage, s.Value.StrongDamage, s.Value.BothDamage)
+                s.Value.CritDamage, s.Value.StrongDamage, s.Value.BothDamage, s.Value.DoubleDamage)
             {
-                ByKind = [.. Enumerable.Range(0, 4).Select(k => new KindStats(s.Value.KindDamage[k], s.Value.KindHits[k], s.Value.KindBiggest[k]))],
-                Recent = [.. s.Value.Recent.Select(c => new SkillCast(c.Time, c.Damage, c.Hits, c.Critical, c.Strong, c.Targets.Count, c.Distance))]
+                ByKind = [.. Enumerable.Range(0, KindStats.Count).Select(k => new KindStats(s.Value.KindDamage[k], s.Value.KindHits[k], s.Value.KindBiggest[k]))],
+                Recent = [.. s.Value.Recent.Select(c => new SkillCast(c.Time, c.Damage, c.Hits, c.Critical, c.Bash, c.Targets.Count, c.Distance))]
             }).ToList();
     }
 }

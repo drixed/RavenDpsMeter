@@ -44,7 +44,7 @@ public partial class MainWindow
         int best = probe.Sources.Count == 0 ? 0 : probe.Sources.Max(s => s.Plain);
         var head = Head(null, "Идёт замер", "", Text($"{probe.Hits} ударов · обычных {probe.Plain}", 12, dim: true),
             Text(best >= GoodPlainHits ? "хватит" : $"{best}/{GoodPlainHits}", 18, strong: true));
-        head.ToolTip = $"Справа – сколько обычных ударов (без крита и сильного) от самого частого источника.\n" +
+        head.ToolTip = $"Справа – сколько обычных ударов (без крита и без Bash) от самого частого источника.\n" +
                        $"Около {GoodPlainHits} дают средний удар с точностью в несколько процентов";
         var content = Stack(head);
         if (probe.Sources.Count > 0) content.Children.Add(SourceTable(probe));
@@ -55,7 +55,7 @@ public partial class MainWindow
 
     private StackPanel SourceTable(Probe probe)
     {
-        var table = Stack(TableLine("От кого", null, Hurt, 1, ["обычный", "удары", "крит", "сильн."]));
+        var table = Stack(TableLine("От кого", null, Hurt, 1, ["обычный", "удары", "крит", "Bash"]));
         table.Margin = new Thickness(0, 12, 0, 0);
         double most = Math.Max(1, probe.Sources.Max(s => s.Hits));
         foreach (var source in probe.Sources.Take(8))
@@ -71,7 +71,7 @@ public partial class MainWindow
     private string SourceTip(ProbeSource s) =>
         $"{SourceName(s)}\nУдаров: {s.Hits}, из них обычных: {s.Plain}\n" +
         $"Обычный удар в среднем: {Number((long)s.PlainAverage)} (разброс ±{Number((long)s.PlainSpread)})\n" +
-        $"Крит: {Percent(s.Crits, s.Hits)}, сильный: {Percent(s.Strong, s.Hits)}, двойной: {Percent(s.DoubleStrong, s.Hits)}\n" +
+        $"Крит: {Percent(s.Crits, s.Hits)}, Bash: {Percent(s.Strong - s.DoubleStrong, s.Hits)}, Double Bash: {Percent(s.DoubleStrong, s.Hits)}\n" +
         $"Всего урона: {Number(s.Damage)}, щит поглотил: {Number(s.Absorbed)}\n" +
         "Обычный удар считается вместе с тем, что взял щит, чтобы щит не путал сравнение брони";
 
@@ -105,7 +105,7 @@ public partial class MainWindow
             under = Text($"нет источника с {DefenseMeter.MinPlainHits}+ обычными ударами в обоих замерах", 12, dim: true);
         }
         var head = Head(null, $"{before.Name} → {after.Name}", "", Wrapped(under), value);
-        head.ToolTip = "Насколько изменился обычный удар по вам (без крита и сильного, вместе со щитом) от первого замера ко второму.\n" +
+        head.ToolTip = "Насколько изменился обычный удар по вам (без крита и без Bash, вместе со щитом) от первого замера ко второму.\n" +
                        "Сравниваются только источники, которые били вас в обоих замерах. Минус – урона меньше.\n" +
                        "± – погрешность: разница меньше неё может быть случайной. Чтобы выбрать другие замеры, нажмите на два из них ниже";
         var content = Stack(head);
@@ -115,8 +115,8 @@ public partial class MainWindow
         {
             int hitsBefore = common.Sum(c => c.Before.Hits), hitsAfter = common.Sum(c => c.After.Hits);
             var rates = Text($"криты по вам {Percent(common.Sum(c => c.Before.Crits), hitsBefore)} → {Percent(common.Sum(c => c.After.Crits), hitsAfter)} · " +
-                             $"сильные {Percent(common.Sum(c => c.Before.Strong), hitsBefore)} → {Percent(common.Sum(c => c.After.Strong), hitsAfter)}", 11.5, dim: true);
-            rates.ToolTip = "Доля критов и сильных ударов по вам у тех же источников: так видна защита от крита и от сильного удара";
+                             $"Bash и Double Bash {Percent(common.Sum(c => c.Before.Strong), hitsBefore)} → {Percent(common.Sum(c => c.After.Strong), hitsAfter)}", 11.5, dim: true);
+            rates.ToolTip = "Доля критов и ударов с Bash по вам у тех же источников: так видна защита от крита и от Bash";
             content.Children.Add(Spaced(Wrapped(rates), 8));
 
             var table = Stack(TableLine("Источник", null, Hurt, 2, ["было", "стало", "изм."]));
@@ -191,9 +191,9 @@ public partial class MainWindow
     }
 
     private const string Legend =
-        "обычный – средний удар по вам без крита и без сильного удара: по нему видно, сколько срезает броня\n" +
+        "обычный – средний удар по вам без крита и без Bash: по нему видно, сколько срезает броня\n" +
         "крит – доля ударов по вам, которые были критами (примерно вдвое сильнее)\n" +
-        "сильн. – доля сильных ударов: к урону добавлена постоянная прибавка\n" +
+        "Bash – доля ударов с Bash или Double Bash: к урону добавлена постоянная прибавка\n" +
         "изм. – насколько изменился обычный удар; минус – урона по вам стало меньше";
 
     private static string Signed(double change) => (change * 100).ToString("+0.0;−0.0;0.0", Ru) + " %";
