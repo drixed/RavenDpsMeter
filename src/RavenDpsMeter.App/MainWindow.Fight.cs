@@ -267,7 +267,7 @@ public partial class MainWindow
         line.Children.Add(Text(string.Join(" · ", tags), 12));
         line.ToolTip = $"Каст в {cast.Time.ToLocalTime():HH:mm:ss}: {Number(cast.Damage)} урона" +
                        (cast.Hits > 0 ? $", {cast.Hits} {Plural(cast.Hits, "удар", "удара", "ударов")} по {cast.Targets} {Plural(cast.Targets, "цели", "целям", "целям")}" : "") +
-                       "\nЦвет числа – вид удара: золотой – крит, фиолетовый – сильный, оранжевый – и то и другое";
+                       "\nЦвет числа – вид удара: серый – обычный, золотой – крит, фиолетовый – сильный, оранжевый – крит и сильный сразу";
         return line;
     }
 

@@ -86,7 +86,7 @@ public partial class MainWindow
     private static readonly (string Name, Color Color)[] HitKinds =
     [
         ("обычные", Color.FromRgb(0x8A, 0x96, 0xA6)), ("криты", Color.FromRgb(0xE8, 0xC8, 0x72)),
-        ("сильные", Color.FromRgb(0xA9, 0x8B, 0xFF)), ("крит+сильный", Color.FromRgb(0xFF, 0x7A, 0x59))
+        ("сильные", Color.FromRgb(0xA9, 0x8B, 0xFF)), ("крит и сильный сразу", Color.FromRgb(0xFF, 0x7A, 0x59))
     ];
 
     private static long[] Kinds(long damage, long crit, long strong, long both) => [Math.Max(0, damage - crit - strong - both), crit, strong, both];
@@ -127,7 +127,7 @@ public partial class MainWindow
         }
         legend.ToolTip = "Доля урона по видам ударов, а не доля ударов:\n" +
                          "обычные – без крита и без сильного удара; криты – критические, но не сильные;\n" +
-                         "сильные – с прибавкой к урону, но не криты; крит+сильный – и то и другое сразу.\n" +
+                         "сильные – с прибавкой к урону, но не криты;\nкрит и сильный сразу – удар, который и критический (×2), и сильный (с прибавкой); считается отдельно, чтобы не попасть дважды.\n" +
                          "Урон со временем и добавки к удару идут вместе с ударом, к которому пришли.\n" +
                          "Полоска под каждым скиллом разделена теми же цветами";
         return legend;
