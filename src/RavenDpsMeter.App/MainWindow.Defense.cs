@@ -183,7 +183,7 @@ public partial class MainWindow
         string? name = RenameWindow.Ask(this, "Название замера", probe.Name, "Пустое поле удалит замер");
         if (name is null) return;
         if (name.Length > 0) probe.Name = name;
-        else if (MessageBox.Show(this, $"Удалить замер «{probe.Name}»?", Title, MessageBoxButton.YesNo) == MessageBoxResult.Yes) history.Probes.Remove(probe);
+        else if (RenameWindow.Confirm(this, $"Удалить замер «{probe.Name}»?", "Удалить", danger: true)) history.Probes.Remove(probe);
         else return;
         historyChanged = true;
         SaveHistory(tell: true);

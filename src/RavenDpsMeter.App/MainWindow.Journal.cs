@@ -38,7 +38,7 @@ public partial class MainWindow
         try { history.Save(); historyChanged = false; }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            if (tell) MessageBox.Show(this, "Не удалось сохранить history.json: " + e.Message, Title);
+            if (tell) RenameWindow.Tell(this, "Не удалось сохранить history.json: " + e.Message);
         }
     }
 

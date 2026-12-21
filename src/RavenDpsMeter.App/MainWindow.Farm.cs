@@ -89,7 +89,7 @@ public partial class MainWindow
         if (RenameWindow.Ask(this, "Сколько % уровня набрано", "", "Как на экране игры, например 34,5678") is not { Length: > 0 } text) return;
         if (double.TryParse(text.Replace("%", "").Trim().Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out double percent)
             && percent is >= 0 and <= 100) level.Read(percent, gained);
-        else MessageBox.Show(this, "Нужно число от 0 до 100, например 34,5678", Title);
+        else RenameWindow.Tell(this, "Нужно число от 0 до 100, например 34,5678");
         Render();
     }
 
@@ -161,8 +161,7 @@ public partial class MainWindow
 
     private void DeletePlace(string place)
     {
-        if (MessageBox.Show(this, $"Удалить «{place}» и всю его статистику? Вернуть её будет нельзя.", Title,
-                MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+        if (!RenameWindow.Confirm(this, $"Удалить «{place}» и всю его статистику? Вернуть её будет нельзя.", "Удалить", danger: true)) return;
         history.Farm.RemoveAll(s => s.Place == place);
         PlacesChanged();
     }

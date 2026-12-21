@@ -231,7 +231,7 @@ public partial class MainWindow : Window
         try { data.Save(); }
         catch (Exception e) when (e is System.IO.IOException or UnauthorizedAccessException)
         {
-            MessageBox.Show(this, "Не удалось сохранить user-data.json: " + e.Message, Title);
+            RenameWindow.Tell(this, "Не удалось сохранить user-data.json: " + e.Message);
         }
     }
 

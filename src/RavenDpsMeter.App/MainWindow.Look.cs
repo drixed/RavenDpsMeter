@@ -158,7 +158,7 @@ public partial class MainWindow
         var tools = new StackPanel { Orientation = Orientation.Horizontal };
         var toggle = Chips((shown ? "видна" : "скрыта", shown, () =>
         {
-            if (!Look.Toggle(name)) MessageBox.Show(this, "Хотя бы одна вкладка должна остаться", Title);
+            if (!Look.Toggle(name)) RenameWindow.Tell(this, "Хотя бы одна вкладка должна остаться");
             ApplyLook();
         }));
         toggle.Margin = new Thickness(0, 0, 4, 0);
@@ -267,7 +267,7 @@ public partial class MainWindow
         if (RenameWindow.Ask(this, "Цвет акцента", Look.Accent, "Цвет в виде #RRGGBB, например #58CBB5. Пустое поле вернёт обычный") is not { } text) return;
         if (text.Length == 0) Look.Accent = Appearance.DefaultAccent;
         else if (Appearance.TryColor(text, out var rgb)) Look.Accent = "#" + rgb.ToString("X6");
-        else { MessageBox.Show(this, "Не понял цвет. Напишите его как #RRGGBB, например #E8C872", Title); return; }
+        else { RenameWindow.Tell(this, "Не понял цвет. Напишите его как #RRGGBB, например #E8C872"); return; }
         ApplyLook();
         Save();
         Render();
@@ -278,7 +278,7 @@ public partial class MainWindow
         if (RenameWindow.Ask(this, "Шрифт", Look.Font, "Название шрифта, как в Windows. Пустое поле вернёт обычный") is not { } name) return;
         if (name.Length == 0) name = Appearance.DefaultFont;
         else if (Fonts.SystemFontFamilies.FirstOrDefault(f => f.Source.Equals(name, StringComparison.OrdinalIgnoreCase)) is { } font) name = font.Source;
-        else { MessageBox.Show(this, $"Шрифт «{name}» не установлен", Title); return; }
+        else { RenameWindow.Tell(this, $"Шрифт «{name}» не установлен"); return; }
         Look.Font = name;
         ApplyLook();
         Save();
