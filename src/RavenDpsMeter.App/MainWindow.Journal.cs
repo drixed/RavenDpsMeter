@@ -201,13 +201,16 @@ public partial class MainWindow
         double total = Math.Max(1, skills.Sum(s => s.Damage));
         foreach (var skill in sorted)
         {
+            var kinds = Kinds(skill.Damage, skill.CritDamage, skill.StrongDamage, skill.BothDamage);
+            bool split = skill.CritDamage + skill.StrongDamage + skill.BothDamage > 0; // older fights did not count it
             var line = TableLine(SkillName(skill.Skill), skill.Damage / total, color, 2,
                 [Short(skill.Damage), skill.Hits == 0 ? "–" : Short(skill.Average), $"×{skill.Hits}", Percent(skill.Crits, skill.Hits),
-                 Range(skill.Range, skill.MaxRange, skill.Casts)], range: 4);
+                 Range(skill.Range, skill.MaxRange, skill.Casts)], range: 4, kinds: split ? kinds : null);
             line.ToolTip = $"{SkillName(skill.Skill)}\nУрон: {Number(skill.Damage)}, доля {Share(skill.Damage / total)}\n" +
                            $"Средний удар: {Number((long)skill.Average)}, самый сильный: {Number(skill.Biggest)}\n" +
                            $"Ударов: {skill.Hits}, крит: {Percent(skill.Crits, skill.Hits)}\n" +
                            $"Сильный: {Percent(skill.Strong, skill.Hits)}, двойной: {Percent(skill.DoubleStrong, skill.Hits)}\n" +
+                           (split ? KindsTip(kinds) + "\n" : "") +
                            $"{RangeTip(skill.Range, skill.MaxRange, skill.Casts)}\n" +
                            $"Номер в игре: {skill.Skill}\nПравый клик – назвать скилл";
             line.MouseRightButtonUp += (_, _) => RenameSkill(skill.Skill);

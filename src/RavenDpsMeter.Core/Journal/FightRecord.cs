@@ -17,6 +17,10 @@ public sealed class FightSkill
     public double Range { get; set; }
     public double MaxRange { get; set; }
     public int Casts { get; set; }
+    /// <summary>Damage by kind of hit: critical only, strong only, both. 0 in fights kept before it was counted.</summary>
+    public long CritDamage { get; set; }
+    public long StrongDamage { get; set; }
+    public long BothDamage { get; set; }
 
     /// <summary>0 for damage over time, which has ticks and no hits.</summary>
     public double Average => Hits == 0 ? 0 : (double)Damage / Hits;
@@ -69,7 +73,8 @@ public sealed class FightRecord
                 {
                     Skill = s.SkillId, Damage = s.Damage, Hits = s.Hits, Crits = s.Crits, Strong = s.Strong,
                     DoubleStrong = s.DoubleStrong, Biggest = s.Biggest, Absorbed = s.Absorbed,
-                    Range = s.Range, MaxRange = s.MaxRange, Casts = s.Casts
+                    Range = s.Range, MaxRange = s.MaxRange, Casts = s.Casts,
+                    CritDamage = s.CritDamage, StrongDamage = s.StrongDamage, BothDamage = s.BothDamage
                 }).ToList()
             }).ToList()
         };
@@ -82,7 +87,8 @@ public sealed class FightRecord
         {
             Skill = g.Key, Damage = g.Sum(s => s.Damage), Hits = g.Sum(s => s.Hits), Crits = g.Sum(s => s.Crits),
             Strong = g.Sum(s => s.Strong), DoubleStrong = g.Sum(s => s.DoubleStrong), Biggest = g.Max(s => s.Biggest),
-            Absorbed = g.Sum(s => s.Absorbed), Casts = g.Sum(s => s.Casts), MaxRange = g.Max(s => s.MaxRange),
+            Absorbed = g.Sum(s => s.Absorbed), Casts = g.Sum(s => s.Casts),
+            CritDamage = g.Sum(s => s.CritDamage), StrongDamage = g.Sum(s => s.StrongDamage), BothDamage = g.Sum(s => s.BothDamage), MaxRange = g.Max(s => s.MaxRange),
             Range = g.Sum(s => s.Casts) is var casts and > 0 ? g.Sum(s => s.Range * s.Casts) / casts : 0
         })
         .OrderByDescending(s => s.Damage).ToList();

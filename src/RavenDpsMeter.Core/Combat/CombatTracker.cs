@@ -4,9 +4,15 @@ using RavenDpsMeter.Core.Protocol;
 namespace RavenDpsMeter.Core.Combat;
 
 /// <param name="Source">In received damage the player who dealt it; 0 for monsters and everywhere else.</param>
+/// <param name="CritDamage">Damage of critical hits that were not strong; <paramref name="BothDamage"/> of hits both critical and strong.</param>
 /// <param name="Range">Metres from the attacker to the target, on average over <paramref name="Casts"/> casts; 0 if none was measured.</param>
 public sealed record SkillRow(ulong SkillId, long Damage, int Hits, int Crits, double Share, long Biggest, int Strong, int DoubleStrong,
-    long Absorbed, ulong Source, double Range = 0, double MaxRange = 0, int Casts = 0, double LastRange = 0);
+    long Absorbed, ulong Source, double Range = 0, double MaxRange = 0, int Casts = 0, double LastRange = 0,
+    long CritDamage = 0, long StrongDamage = 0, long BothDamage = 0)
+{
+    /// <summary>Damage of hits neither critical nor strong.</summary>
+    public long PlainDamage => Damage - CritDamage - StrongDamage - BothDamage;
+}
 public sealed record PlayerRow(ulong Id, string? Name, int ClassId, bool IsMe, long Damage, int Hits, int Crits, double Dps, double Share,
     IReadOnlyList<SkillRow> Skills, IReadOnlyList<SkillRow> Taken, Side Side)
 {
@@ -66,7 +72,7 @@ public sealed class CombatTracker(TimeSpan idleLimit)
 
     private sealed class SkillTotal
     {
-        public long Damage, Biggest, Absorbed;
+        public long Damage, Biggest, Absorbed, CritDamage, StrongDamage, BothDamage;
         public int Hits, Crits, Strong, DoubleStrong;
         public double RangeSum, MaxRange, LastRange;
         public int Casts;
@@ -357,6 +363,10 @@ public sealed class CombatTracker(TimeSpan idleLimit)
         skill.Damage += record.Amount;
         skill.Absorbed += record.Absorbed;
         skill.Biggest = Math.Max(skill.Biggest, record.Amount);
+        // an added part or a tick goes with the kind of the hit it came with
+        if (hit.IsCritical && hit.Strength > 0) skill.BothDamage += record.Amount;
+        else if (hit.IsCritical) skill.CritDamage += record.Amount;
+        else if (hit.Strength > 0) skill.StrongDamage += record.Amount;
         if (record.Kind != 1) return; // an added part is not a hit of its own
         skill.Hits++;
         if (hit.IsCritical) skill.Crits++;
@@ -454,6 +464,9 @@ public sealed class CombatTracker(TimeSpan idleLimit)
         sum.Crits += add.Crits;
         sum.Strong += add.Strong;
         sum.DoubleStrong += add.DoubleStrong;
+        sum.CritDamage += add.CritDamage;
+        sum.StrongDamage += add.StrongDamage;
+        sum.BothDamage += add.BothDamage;
         sum.RangeSum += add.RangeSum;
         sum.MaxRange = Math.Max(sum.MaxRange, add.MaxRange);
         sum.Casts += add.Casts;
@@ -466,6 +479,7 @@ public sealed class CombatTracker(TimeSpan idleLimit)
         return totals.OrderByDescending(s => s.Value.Damage)
             .Select(s => new SkillRow(s.Key.Skill, s.Value.Damage, s.Value.Hits, s.Value.Crits, s.Value.Damage / damage, s.Value.Biggest,
                 s.Value.Strong, s.Value.DoubleStrong, s.Value.Absorbed, s.Key.Source,
-                s.Value.Casts == 0 ? 0 : s.Value.RangeSum / s.Value.Casts, s.Value.MaxRange, s.Value.Casts, s.Value.LastRange)).ToList();
+                s.Value.Casts == 0 ? 0 : s.Value.RangeSum / s.Value.Casts, s.Value.MaxRange, s.Value.Casts, s.Value.LastRange,
+                s.Value.CritDamage, s.Value.StrongDamage, s.Value.BothDamage)).ToList();
     }
 }

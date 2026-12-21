@@ -184,11 +184,12 @@ public partial class MainWindow
 
     private StackPanel Skills(PlayerRow player, Color color)
     {
-        var summary = Text($"крит {Percent(player.Crits, player.Hits)} · сильный {Percent(player.Strong, player.Hits)} · двойной {Percent(player.DoubleStrong, player.Hits)}", 11.5, dim: true);
+        var summary = Text($"удары: крит {Percent(player.Crits, player.Hits)} · сильный {Percent(player.Strong, player.Hits)} · двойной {Percent(player.DoubleStrong, player.Hits)}", 11.5, dim: true);
         summary.ToolTip = "Доля ударов. Сильный удар добавляет к урону постоянную прибавку, двойной – две.\nДвойные входят и в сильные. Крит считается отдельно";
         var heading = TableLine("Чем бил", null, color, 1, ["урон ↓", "удары", "крит", "дальн.", "доля"], range: 3);
         heading.ToolTip = RangeHelp;
-        var table = Stack(heading, summary);
+        var all = Kinds(player.Damage, player.Skills.Sum(s => s.CritDamage), player.Skills.Sum(s => s.StrongDamage), player.Skills.Sum(s => s.BothDamage));
+        var table = Stack(heading, summary, Spaced(KindsLegend(all), 2));
         if (player.Side != Side.Opponent)
         {
             var time = Text($"бил {Time(player.ActiveTime.TotalSeconds)} · {RateName} за весь бой с паузами {Number((long)Rate(player.FightDps))}", 11.5, dim: true);
@@ -199,11 +200,12 @@ public partial class MainWindow
         double best = Math.Max(1, player.Skills[0].Damage);
         foreach (var skill in player.Skills)
         {
+            var kinds = Kinds(skill.Damage, skill.CritDamage, skill.StrongDamage, skill.BothDamage);
             var line = TableLine(SkillName(skill.SkillId), skill.Damage / best, color, 1,
-                [Number(skill.Damage), $"×{skill.Hits}", Percent(skill.Crits, skill.Hits), Range(skill.Range, skill.MaxRange, skill.Casts), Share(skill.Share)], range: 3);
+                [Number(skill.Damage), $"×{skill.Hits}", Percent(skill.Crits, skill.Hits), Range(skill.Range, skill.MaxRange, skill.Casts), Share(skill.Share)], range: 3, kinds: kinds);
             line.ToolTip = $"Попаданий: {skill.Hits}\nКрит: {Percent(skill.Crits, skill.Hits)}\n" +
                            $"Сильный удар: {Percent(skill.Strong, skill.Hits)}, из них двойной: {Percent(skill.DoubleStrong, skill.Strong)}\n" +
-                           $"Самый сильный: {Number(skill.Biggest)}\n{RangeTip(skill.Range, skill.MaxRange, skill.Casts, skill.LastRange)}\nНомер в игре: {skill.SkillId}\nПравый клик – назвать скилл";
+                           $"Самый сильный: {Number(skill.Biggest)}\n{KindsTip(kinds)}\n{RangeTip(skill.Range, skill.MaxRange, skill.Casts, skill.LastRange)}\nНомер в игре: {skill.SkillId}\nПравый клик – назвать скилл";
             line.MouseRightButtonUp += (_, _) => RenameSkill(skill.SkillId);
             table.Children.Add(line);
         }

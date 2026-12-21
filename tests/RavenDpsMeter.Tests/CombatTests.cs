@@ -13,6 +13,18 @@ public class CombatTests
         new(who, target, skill, [new TargetHit(target, flags, null, null, [new DamageRecord(who, 1, damage), .. added])]);
 
     [Fact]
+    public void Damage_is_split_by_the_kind_of_hit()
+    {
+        tracker.OnAttack(T0, Attack(Anna, 104000021, 100));                                        // plain
+        tracker.OnAttack(T0, Attack(Anna, 104000021, 200, flags: 0x30));                           // critical
+        tracker.OnAttack(T0, Attack(Anna, 104000021, 150, Wolf, 0x11, new DamageRecord(Anna, 15, 50))); // strong with an added part
+        tracker.OnAttack(T0, Attack(Anna, 104000021, 400, flags: 0x32));                           // critical and double strong
+
+        var skill = tracker.Snapshot(T0).Players.Single().Skills.Single();
+        Assert.Equal((100L, 200L, 200L, 400L), (skill.PlainDamage, skill.CritDamage, skill.StrongDamage, skill.BothDamage));
+    }
+
+    [Fact]
     public void Range_counts_each_cast_once_and_no_ticks()
     {
         const ulong Bear = 0x1000B0000009BA70;

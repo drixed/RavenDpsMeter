@@ -82,6 +82,63 @@ public partial class MainWindow
         return track;
     }
 
+    /// <summary>Kinds of hits, in the order of <see cref="Kinds"/>: plain, critical, strong, both. The same for every class.</summary>
+    private static readonly (string Name, Color Color)[] HitKinds =
+    [
+        ("обычные", Color.FromRgb(0x8A, 0x96, 0xA6)), ("криты", Color.FromRgb(0xE8, 0xC8, 0x72)),
+        ("сильные", Color.FromRgb(0xA9, 0x8B, 0xFF)), ("крит+сильный", Color.FromRgb(0xFF, 0x7A, 0x59))
+    ];
+
+    private static long[] Kinds(long damage, long crit, long strong, long both) => [Math.Max(0, damage - crit - strong - both), crit, strong, both];
+
+    /// <summary>A bar like <see cref="Track"/>, its filled part split by the damage of each kind of hit.</summary>
+    private Grid SplitTrack(double part, long[] kinds, double height, double above)
+    {
+        part = Math.Clamp(double.IsFinite(part) ? part : 0, 0, 1);
+        var track = new Grid { Height = height, Margin = new Thickness(0, above, 0, 0), IsHitTestVisible = false, Visibility = Look.Bars ? Visibility.Visible : Visibility.Collapsed };
+        track.Children.Add(new Border { Background = (Brush)FindResource("Line"), CornerRadius = new CornerRadius(height / 2) });
+        var measure = new Grid();
+        measure.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(part, GridUnitType.Star) });
+        measure.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1 - part, GridUnitType.Star) });
+        var split = new Grid();
+        for (int k = 0; k < kinds.Length; k++)
+        {
+            if (kinds[k] <= 0) continue;
+            split.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(kinds[k], GridUnitType.Star) });
+            var piece = new Border { Background = Paint(HitKinds[k].Color) };
+            Grid.SetColumn(piece, split.ColumnDefinitions.Count - 1);
+            split.Children.Add(piece);
+        }
+        if (part > 0) measure.Children.Add(split);
+        track.Children.Add(measure);
+        return track;
+    }
+
+    /// <summary>"● обычные 30 % ● криты 12 % …" in the colours of the bars.</summary>
+    private TextBlock KindsLegend(long[] kinds)
+    {
+        double total = Math.Max(1, kinds.Sum());
+        var legend = Text("урон: ", 11.5, dim: true);
+        legend.TextWrapping = TextWrapping.Wrap;
+        for (int k = 0; k < kinds.Length; k++)
+        {
+            legend.Inlines.Add(new System.Windows.Documents.Run((k == 0 ? "" : "   ") + "● ") { Foreground = Paint(HitKinds[k].Color) });
+            legend.Inlines.Add($"{HitKinds[k].Name} {Share(kinds[k] / total)}");
+        }
+        legend.ToolTip = "Доля урона по видам ударов, а не доля ударов:\n" +
+                         "обычные – без крита и без сильного удара; криты – критические, но не сильные;\n" +
+                         "сильные – с прибавкой к урону, но не криты; крит+сильный – и то и другое сразу.\n" +
+                         "Урон со временем и добавки к удару идут вместе с ударом, к которому пришли.\n" +
+                         "Полоска под каждым скиллом разделена теми же цветами";
+        return legend;
+    }
+
+    private static string KindsTip(long[] kinds)
+    {
+        double total = Math.Max(1, kinds.Sum());
+        return "Урон по видам: " + string.Join(", ", kinds.Select((d, k) => $"{HitKinds[k].Name} {Number(d)} ({Share(d / total)})"));
+    }
+
     private static StackPanel Stack(params UIElement[] parts)
     {
         var stack = new StackPanel();
@@ -124,7 +181,7 @@ public partial class MainWindow
     private StackPanel TableLine(string name, double? part, Color color, params string[] columns) => TableLine(name, part, color, 1, columns);
 
     /// <summary>The first <paramref name="wide"/> columns get room for long numbers, the column <paramref name="range"/> for two.</summary>
-    private StackPanel TableLine(string name, double? part, Color color, int wide, string[] columns, int range = -1)
+    private StackPanel TableLine(string name, double? part, Color color, int wide, string[] columns, int range = -1, long[]? kinds = null)
     {
         bool heading = part is null;
         var line = new DockPanel();
@@ -141,7 +198,7 @@ public partial class MainWindow
         table.Margin = new Thickness(0, heading ? 0 : 6, 0, 0);
         if (part is { } share)
         {
-            table.Children.Add(Track(share, color, 2, 4));
+            table.Children.Add(kinds is null ? Track(share, color, 2, 4) : SplitTrack(share, kinds, 2, 4));
             table.Cursor = Cursors.Hand;
         }
         return table;
