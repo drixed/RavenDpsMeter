@@ -36,7 +36,7 @@ public partial class MainWindow
 
     private static readonly Dictionary<string, string> TabNames = new()
     {
-        ["Fight"] = "Бой", ["Farm"] = "Фарм", ["Places"] = "Места", ["Journal"] = "Журнал"
+        ["Fight"] = "Бой", ["Farm"] = "Фарм", ["Places"] = "Места", ["Journal"] = "Журнал", ["Defense"] = "Защита"
     };
 
     private Appearance Look => data.Look;

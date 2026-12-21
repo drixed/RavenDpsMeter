@@ -9,7 +9,7 @@ public sealed class Appearance
     public const string DefaultAccent = "#58CBB5";
 
     /// <summary>The tabs in the header, in their first order.</summary>
-    public static readonly string[] AllTabs = ["Fight", "Farm", "Places", "Journal"];
+    public static readonly string[] AllTabs = ["Fight", "Farm", "Places", "Journal", "Defense"];
     public static readonly string[] Themes = ["dark", "black", "night", "warm", "forest"];
 
     public string Theme { get; set; } = "dark";

@@ -10,12 +10,12 @@ public class AppearanceTests
         var look = new Appearance
         {
             Theme = "pink", Accent = "red", Background = 0, Window = double.NaN, Scale = 9, Corners = -3, Font = " ",
-            Tabs = ["Journal", "Journal", "Nope"], Hidden = ["Fight", "Farm", "Places", "Journal"], Start = "Nope"
+            Tabs = ["Journal", "Journal", "Nope"], Hidden = ["Fight", "Farm", "Places", "Journal", "Defense"], Start = "Nope"
         }.Normalize();
 
         Assert.Equal(("dark", Appearance.DefaultAccent, Appearance.DefaultFont), (look.Theme, look.Accent, look.Font));
         Assert.Equal((0.05, 1.0, 1.6, 0), (look.Background, look.Window, look.Scale, look.Corners));
-        Assert.Equal(["Journal", "Fight", "Farm", "Places"], look.Tabs);
+        Assert.Equal(["Journal", "Fight", "Farm", "Places", "Defense"], look.Tabs);
         Assert.Empty(look.Hidden); // every tab hidden would leave a window with no way back
         Assert.Equal("Journal", look.Start);
     }
@@ -28,10 +28,11 @@ public class AppearanceTests
         Assert.Equal("Farm", look.Start);
         Assert.True(look.Toggle("Farm"));
         Assert.True(look.Toggle("Places"));
-        Assert.False(look.Toggle("Journal"));
-        Assert.Equal(["Journal"], look.Shown);
+        Assert.True(look.Toggle("Journal"));
+        Assert.False(look.Toggle("Defense"));
+        Assert.Equal(["Defense"], look.Shown);
         Assert.True(look.Toggle("Fight"));
-        Assert.Equal(["Fight", "Journal"], look.Shown);
+        Assert.Equal(["Fight", "Defense"], look.Shown);
     }
 
     [Fact]
@@ -40,7 +41,7 @@ public class AppearanceTests
         var look = new Appearance();
         look.Move("Journal", -1);
         look.Move("Fight", -1);
-        Assert.Equal(["Fight", "Farm", "Journal", "Places"], look.Tabs);
+        Assert.Equal(["Fight", "Farm", "Journal", "Places", "Defense"], look.Tabs);
     }
 
     [Theory]

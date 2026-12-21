@@ -25,7 +25,7 @@ public partial class MainWindow : Window
     private int savedNames;
     private Tab tab = Tab.Fight;
 
-    private enum Tab { Fight, Farm, Places, Journal, Settings }
+    private enum Tab { Fight, Farm, Places, Journal, Defense, Settings }
 
     private DateTime Now => replayEnd ?? DateTime.UtcNow;
 
@@ -100,6 +100,7 @@ public partial class MainWindow : Window
             case Tab.Farm: RenderFarm(); break;
             case Tab.Places: RenderPlaces(); break;
             case Tab.Journal: RenderJournal(); break;
+            case Tab.Defense: RenderDefense(); break;
             case Tab.Settings: RenderSettings(); break;
             default: RenderFight(); break;
         }
@@ -205,6 +206,7 @@ public partial class MainWindow : Window
             case Tab.Fight: tracker.Reset(kind); if (kind == FightKind.Players) tracker.ResetBrawls(); break;
             case Tab.Farm: farm.End(); Collect(); SaveHistory(); break;
             case Tab.Places: byGold = !byGold; break;
+            case Tab.Defense: ToggleProbe(); break;
         }
         Render();
     }

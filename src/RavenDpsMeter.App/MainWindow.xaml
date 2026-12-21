@@ -20,6 +20,7 @@
                         <Button Content="Фарм" Tag="Farm" Style="{StaticResource FlatButton}" Padding="6,3" Click="Tab_Click" ToolTip="Опыт, золото и убийства в час"/>
                         <Button Content="Места" Tag="Places" Style="{StaticResource FlatButton}" Padding="6,3" Click="Tab_Click" ToolTip="Где фармить выгоднее"/>
                         <Button Content="Журнал" Tag="Journal" Style="{StaticResource FlatButton}" Padding="6,3" Click="Tab_Click" ToolTip="Прошлые бои и рекорды"/>
+                        <Button Content="Защита" Tag="Defense" Style="{StaticResource FlatButton}" Padding="6,3" Click="Tab_Click" ToolTip="Замер защиты: что сильнее снижает урон по вам"/>
                     </StackPanel>
                 </DockPanel>
             </DockPanel>

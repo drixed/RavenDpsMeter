@@ -1,4 +1,5 @@
 using RavenDpsMeter.Core.Combat;
+using RavenDpsMeter.Core.Defense;
 using RavenDpsMeter.Core.Farm;
 using RavenDpsMeter.Core.Journal;
 
@@ -14,6 +15,9 @@ public sealed class History
 
     public List<FarmSession> Farm { get; set; } = [];
     public List<FightRecord> Fights { get; set; } = [];
+    /// <summary>Measurements of the defence, the latest last.</summary>
+    public List<Probe> Probes { get; set; } = [];
+    public const int MaxProbes = 100;
 
     // kept apart from the fights, which are dropped as the list grows
     public double BestDps { get; set; }

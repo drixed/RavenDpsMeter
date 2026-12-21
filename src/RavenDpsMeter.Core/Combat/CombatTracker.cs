@@ -1,3 +1,4 @@
+using RavenDpsMeter.Core.Defense;
 using RavenDpsMeter.Core.Protocol;
 
 namespace RavenDpsMeter.Core.Combat;
@@ -113,6 +114,9 @@ public sealed class CombatTracker(TimeSpan idleLimit)
 
     public ulong? Me { get; private set; }
 
+    /// <summary>Counts the hits on you while the user measures the defence.</summary>
+    public DefenseMeter Defense { get; } = new();
+
     /// <summary>The skill the player used last, so that it can be recognised and named.</summary>
     public ulong? LastOwnSkill { get; private set; }
 
@@ -199,6 +203,7 @@ public sealed class CombatTracker(TimeSpan idleLimit)
         lock (gate)
         {
             FindMe(time, packet);
+            Defense.Count(time, packet, Me);
             foreach (var mark in packet.Parties) Learn(mark);
             if (ClassOf(packet.SkillId) is var c and > 0 && ActorId.IsPlayer(packet.Attacker)) classes[packet.Attacker] = c;
             foreach (var hit in packet.Hits)
