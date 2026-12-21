@@ -12,7 +12,22 @@ public sealed record SkillRow(ulong SkillId, long Damage, int Hits, int Crits, d
 {
     /// <summary>Damage of hits neither critical nor strong.</summary>
     public long PlainDamage => Damage - CritDamage - StrongDamage - BothDamage;
+
+    /// <summary>By kind of hit: plain, critical, strong, both.</summary>
+    public IReadOnlyList<KindStats> ByKind { get; init; } = [];
+    /// <summary>The last casts, the oldest first.</summary>
+    public IReadOnlyList<SkillCast> Recent { get; init; } = [];
 }
+
+/// <param name="Damage">With ticks and added parts that came with hits of this kind; the hits counted are the hits themselves.</param>
+public readonly record struct KindStats(long Damage, int Hits, long Biggest)
+{
+    public double Average => Hits == 0 ? 0 : (double)Damage / Hits;
+}
+
+/// <summary>One cast: everything one attack packet did, on all its targets.</summary>
+/// <param name="Hits">0 for a tick of damage over time.</param>
+public sealed record SkillCast(DateTime Time, long Damage, int Hits, bool Critical, bool Strong, int Targets, double? Distance);
 public sealed record PlayerRow(ulong Id, string? Name, int ClassId, bool IsMe, long Damage, int Hits, int Crits, double Dps, double Share,
     IReadOnlyList<SkillRow> Skills, IReadOnlyList<SkillRow> Taken, Side Side)
 {
@@ -77,7 +92,23 @@ public sealed class CombatTracker(TimeSpan idleLimit)
         public double RangeSum, MaxRange, LastRange;
         public int Casts;
         public AttackPacket? Measured; // a packet with several targets or parts is one cast
+        public readonly long[] KindDamage = new long[4], KindBiggest = new long[4];
+        public readonly int[] KindHits = new int[4];
+        public readonly List<Cast> Recent = [];
+        public AttackPacket? CastOf;
     }
+    private sealed class Cast
+    {
+        public DateTime Time;
+        public long Damage;
+        public int Hits;
+        public bool Critical, Strong;
+        public readonly HashSet<ulong> Targets = [];
+        public double? Distance;
+    }
+
+    /// <summary>How many of the last casts of each skill are kept to be shown.</summary>
+    public const int RecentKept = 20;
     private sealed class Fighter
     {
         public readonly Dictionary<(ulong Source, ulong Skill), SkillTotal> Dealt = [], Taken = [];
@@ -223,14 +254,14 @@ public sealed class CombatTracker(TimeSpan idleLimit)
                     {
                         var brawl = Brawling(time, record.Source, hit.Target);
                         if (record.Amount > 0) Deal(In(brawl.Players, record.Source), time, packet, record, hit);
-                        Add(In(brawl.Players, hit.Target).Taken, (record.Source, packet.SkillId), record, hit, packet);
+                        Add(In(brawl.Players, hit.Target).Taken, (record.Source, packet.SkillId), record, hit, packet, time);
                         brawl.Count((record.Source, hit.Target), record.Amount, record.Kind == 1 ? 1 : 0, time);
                     }
                     var fight = byPlayer && toPlayer ? players : monsters;
                     if (!Enter(fight, time, byPlayer && Belongs(fight, record.Source) || toPlayer && Belongs(fight, hit.Target))) continue;
 
                     if (byPlayer && record.Amount > 0) Deal(Fighting(fight, record.Source), time, packet, record, hit);
-                    if (toPlayer) Add(Fighting(fight, hit.Target).Taken, (byPlayer ? record.Source : 0, packet.SkillId), record, hit, packet);
+                    if (toPlayer) Add(Fighting(fight, hit.Target).Taken, (byPlayer ? record.Source : 0, packet.SkillId), record, hit, packet, time);
                 }
         }
     }
@@ -270,7 +301,7 @@ public sealed class CombatTracker(TimeSpan idleLimit)
             dealer.Active += time - dealer.Last < ActiveGap ? time - dealer.Last : ActiveGap;
             dealer.Last = time;
         }
-        Add(dealer.Dealt, (0, packet.SkillId), record, hit, packet);
+        Add(dealer.Dealt, (0, packet.SkillId), record, hit, packet, time);
     }
 
     private static Fighter In(Dictionary<ulong, Fighter> fighters, ulong id)
@@ -348,9 +379,17 @@ public sealed class CombatTracker(TimeSpan idleLimit)
     }
 
     private static void Add(Dictionary<(ulong Source, ulong Skill), SkillTotal> totals, (ulong Source, ulong Skill) how, DamageRecord record, TargetHit hit,
-        AttackPacket packet)
+        AttackPacket packet, DateTime time)
     {
         if (!totals.TryGetValue(how, out var skill)) totals[how] = skill = new SkillTotal();
+        if (!ReferenceEquals(skill.CastOf, packet))
+        {
+            skill.CastOf = packet;
+            skill.Recent.Add(new Cast { Time = time, Distance = record.Source == packet.Attacker ? packet.Distance : null });
+            if (skill.Recent.Count > RecentKept) skill.Recent.RemoveAt(0);
+        }
+        var cast = skill.Recent[^1];
+        cast.Damage += record.Amount;
         // only a hit of the caster himself: a tick of damage over time is not a cast
         if (packet.Distance is { } distance && record.Kind == 1 && record.Source == packet.Attacker && !ReferenceEquals(skill.Measured, packet))
         {
@@ -367,7 +406,15 @@ public sealed class CombatTracker(TimeSpan idleLimit)
         if (hit.IsCritical && hit.Strength > 0) skill.BothDamage += record.Amount;
         else if (hit.IsCritical) skill.CritDamage += record.Amount;
         else if (hit.Strength > 0) skill.StrongDamage += record.Amount;
+        int kind = hit.IsCritical ? hit.Strength > 0 ? 3 : 1 : hit.Strength > 0 ? 2 : 0;
+        skill.KindDamage[kind] += record.Amount;
         if (record.Kind != 1) return; // an added part is not a hit of its own
+        skill.KindHits[kind]++;
+        skill.KindBiggest[kind] = Math.Max(skill.KindBiggest[kind], record.Amount);
+        cast.Hits++;
+        cast.Critical |= hit.IsCritical;
+        cast.Strong |= hit.Strength > 0;
+        cast.Targets.Add(hit.Target);
         skill.Hits++;
         if (hit.IsCritical) skill.Crits++;
         if (hit.Strength > 0) skill.Strong++;
@@ -471,6 +518,15 @@ public sealed class CombatTracker(TimeSpan idleLimit)
         sum.MaxRange = Math.Max(sum.MaxRange, add.MaxRange);
         sum.Casts += add.Casts;
         if (add.Casts > 0) sum.LastRange = add.LastRange;
+        for (int k = 0; k < 4; k++)
+        {
+            sum.KindDamage[k] += add.KindDamage[k];
+            sum.KindHits[k] += add.KindHits[k];
+            sum.KindBiggest[k] = Math.Max(sum.KindBiggest[k], add.KindBiggest[k]);
+        }
+        var recent = sum.Recent.Concat(add.Recent).OrderBy(c => c.Time).TakeLast(RecentKept).ToList();
+        sum.Recent.Clear();
+        sum.Recent.AddRange(recent);
     }
 
     private static List<SkillRow> Skills(Dictionary<(ulong Source, ulong Skill), SkillTotal> totals)
@@ -480,6 +536,10 @@ public sealed class CombatTracker(TimeSpan idleLimit)
             .Select(s => new SkillRow(s.Key.Skill, s.Value.Damage, s.Value.Hits, s.Value.Crits, s.Value.Damage / damage, s.Value.Biggest,
                 s.Value.Strong, s.Value.DoubleStrong, s.Value.Absorbed, s.Key.Source,
                 s.Value.Casts == 0 ? 0 : s.Value.RangeSum / s.Value.Casts, s.Value.MaxRange, s.Value.Casts, s.Value.LastRange,
-                s.Value.CritDamage, s.Value.StrongDamage, s.Value.BothDamage)).ToList();
+                s.Value.CritDamage, s.Value.StrongDamage, s.Value.BothDamage)
+            {
+                ByKind = [.. Enumerable.Range(0, 4).Select(k => new KindStats(s.Value.KindDamage[k], s.Value.KindHits[k], s.Value.KindBiggest[k]))],
+                Recent = [.. s.Value.Recent.Select(c => new SkillCast(c.Time, c.Damage, c.Hits, c.Critical, c.Strong, c.Targets.Count, c.Distance))]
+            }).ToList();
     }
 }

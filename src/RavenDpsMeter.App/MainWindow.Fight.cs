@@ -12,6 +12,7 @@ public partial class MainWindow
     private const int RoomyPlayers = 3; // more of them get smaller cards
 
     private readonly HashSet<ulong> expanded = [];
+    private readonly HashSet<(ulong Player, ulong Skill)> openSkills = [];
     private FightKind kind = FightKind.Monsters;
     private bool showOutsiders, sortByTaken;
     private static readonly Color Grey = Color.FromRgb(0x94, 0x9C, 0xA5);
@@ -205,11 +206,69 @@ public partial class MainWindow
                 [Number(skill.Damage), $"×{skill.Hits}", Percent(skill.Crits, skill.Hits), Range(skill.Range, skill.MaxRange, skill.Casts), Share(skill.Share)], range: 3, kinds: kinds);
             line.ToolTip = $"Попаданий: {skill.Hits}\nКрит: {Percent(skill.Crits, skill.Hits)}\n" +
                            $"Сильный удар: {Percent(skill.Strong, skill.Hits)}, из них двойной: {Percent(skill.DoubleStrong, skill.Strong)}\n" +
-                           $"Самый сильный: {Number(skill.Biggest)}\n{KindsTip(kinds)}\n{RangeTip(skill.Range, skill.MaxRange, skill.Casts, skill.LastRange)}\nНомер в игре: {skill.SkillId}\nПравый клик – назвать скилл";
+                           $"Самый сильный: {Number(skill.Biggest)}\n{KindsTip(kinds)}\n{RangeTip(skill.Range, skill.MaxRange, skill.Casts, skill.LastRange)}\nНомер в игре: {skill.SkillId}\nЛевый клик – цифры по видам удара и последние касты, правый – назвать скилл";
             line.MouseRightButtonUp += (_, _) => RenameSkill(skill.SkillId);
+            var key = (player.Id, skill.SkillId);
+            line.MouseLeftButtonDown += (_, e) => { e.Handled = true; if (!openSkills.Remove(key)) openSkills.Add(key); Render(); };
             table.Children.Add(line);
+            if (openSkills.Contains(key)) table.Children.Add(SkillDetail(skill));
         }
         return table;
+    }
+
+    /// <summary>Under an opened skill: what each kind of hit dealt, and the last casts one by one.</summary>
+    private Border SkillDetail(SkillRow skill)
+    {
+        var table = Stack(TableLine("Вид удара", null, HitKinds[0].Color, 3, ["урон", "средний", "макс.", "удары"]));
+        for (int k = 0; k < skill.ByKind.Count; k++)
+        {
+            var kind = skill.ByKind[k];
+            if (kind.Damage == 0 && kind.Hits == 0) continue;
+            var line = TableLine(HitKinds[k].Name, kind.Damage / Math.Max(1.0, skill.Damage), HitKinds[k].Color, 3,
+                [Number(kind.Damage), kind.Hits == 0 ? "–" : Number((long)kind.Average), kind.Hits == 0 ? "–" : Number(kind.Biggest), $"×{kind.Hits}"]);
+            line.ToolTip = $"{HitKinds[k].Name}: {Number(kind.Damage)} урона, {Share(kind.Damage / Math.Max(1.0, skill.Damage))} урона скилла\n" +
+                           $"Ударов: {kind.Hits}, в среднем {Number((long)kind.Average)}, самый сильный {Number(kind.Biggest)}\n" +
+                           "Средний – урон вместе с тиками и добавками, делённый на число ударов этого вида";
+            line.Cursor = null;
+            table.Children.Add(line);
+        }
+        if (skill.Recent.Count > 0)
+        {
+            var title = Text($"Последние касты (до {CombatTracker.RecentKept})", 11.5, strong: true);
+            title.Margin = new Thickness(0, 12, 0, 2);
+            table.Children.Add(title);
+            foreach (var cast in skill.Recent.Reverse().Take(10)) table.Children.Add(CastLine(cast));
+        }
+        return new Border
+        {
+            Child = table, Margin = new Thickness(10, 6, 0, 6), Padding = new Thickness(10, 2, 0, 4),
+            BorderThickness = new Thickness(2, 0, 0, 0), BorderBrush = (Brush)FindResource("Line")
+        };
+    }
+
+    private DockPanel CastLine(SkillCast cast)
+    {
+        var line = new DockPanel { Margin = new Thickness(0, 3, 0, 0) };
+        var damage = Text(Number(cast.Damage), 12.5);
+        damage.Foreground = Paint(HitKinds[cast.Critical ? cast.Strong ? 3 : 1 : cast.Strong ? 2 : 0].Color);
+        DockPanel.SetDock(damage, Dock.Right);
+        line.Children.Add(damage);
+        var time = Text(cast.Time.ToLocalTime().ToString("HH:mm:ss", Ru) + "  ", 11.5, dim: true);
+        line.Children.Add(time);
+        string[] tags =
+        [
+            .. cast.Hits == 0 ? ["урон со временем"] : (string[])[],
+            .. cast.Critical ? ["крит"] : (string[])[],
+            .. cast.Strong ? ["сильный"] : (string[])[],
+            .. cast.Hits > 0 && !cast.Critical && !cast.Strong ? ["обычный"] : (string[])[],
+            .. cast.Targets > 1 ? [$"{cast.Targets} {Plural(cast.Targets, "цель", "цели", "целей")}"] : (string[])[],
+            .. cast.Distance is { } d ? [$"{Metres(d)} м"] : (string[])[]
+        ];
+        line.Children.Add(Text(string.Join(" · ", tags), 12));
+        line.ToolTip = $"Каст в {cast.Time.ToLocalTime():HH:mm:ss}: {Number(cast.Damage)} урона" +
+                       (cast.Hits > 0 ? $", {cast.Hits} {Plural(cast.Hits, "удар", "удара", "ударов")} по {cast.Targets} {Plural(cast.Targets, "цели", "целям", "целям")}" : "") +
+                       "\nЦвет числа – вид удара: золотой – крит, фиолетовый – сильный, оранжевый – и то и другое";
+        return line;
     }
 
     /// <summary>Who hit the player: monsters by kind, players by name and skill.</summary>

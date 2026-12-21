@@ -22,6 +22,27 @@ public class CombatTests
 
         var skill = tracker.Snapshot(T0).Players.Single().Skills.Single();
         Assert.Equal((100L, 200L, 200L, 400L), (skill.PlainDamage, skill.CritDamage, skill.StrongDamage, skill.BothDamage));
+        Assert.Equal([new(100, 1, 100), new(200, 1, 200), new(200, 1, 150), new(400, 1, 400)], skill.ByKind);
+        Assert.Equal(4, skill.Recent.Count);
+        Assert.Equal(new SkillCast(T0, 200, 1, false, true, 1, null), skill.Recent[2]); // the added part belongs to its cast
+    }
+
+    [Fact]
+    public void A_cast_on_two_targets_is_one_cast_and_only_the_last_are_kept()
+    {
+        const ulong Bear = 0x1000B0000009BA70;
+        tracker.OnAttack(T0, new AttackPacket(Anna, Wolf, 104000021,
+            [new TargetHit(Wolf, 0x30, null, null, [new DamageRecord(Anna, 1, 100)]), new TargetHit(Bear, 0x10, null, null, [new DamageRecord(Anna, 1, 50)])]) { Distance = 5 });
+        for (int i = 1; i <= CombatTracker.RecentKept; i++) tracker.OnAttack(T0.AddSeconds(i), Attack(Anna, 104000021, 10));
+
+        var recent = tracker.Snapshot(T0.AddSeconds(30)).Players.Single().Skills.Single().Recent;
+        Assert.Equal(CombatTracker.RecentKept, recent.Count);
+        Assert.Equal(T0.AddSeconds(1), recent[0].Time);
+
+        tracker.Reset(FightKind.Monsters);
+        tracker.OnAttack(T0.AddSeconds(60), new AttackPacket(Anna, Wolf, 104000021,
+            [new TargetHit(Wolf, 0x30, null, null, [new DamageRecord(Anna, 1, 100)]), new TargetHit(Bear, 0x10, null, null, [new DamageRecord(Anna, 1, 50)])]) { Distance = 5 });
+        Assert.Equal(new SkillCast(T0.AddSeconds(60), 150, 2, true, false, 2, 5), tracker.Snapshot(T0.AddSeconds(60)).Players.Single().Skills.Single().Recent.Single());
     }
 
     [Fact]
