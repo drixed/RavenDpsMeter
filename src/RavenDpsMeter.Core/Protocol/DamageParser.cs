@@ -14,8 +14,11 @@ public static class Opcodes
 
 public static class ActorId
 {
-    /// <summary>The second and third bytes change with the place: 10 00 B0 in one recording, 10 03 E0 in another.</summary>
-    public static bool IsMonster(ulong id) => id >> 56 == 0x10 && (uint)id != 0;
+    /// <summary>
+    /// The first three bytes change with the place: 10 00 B0 in one recording, 10 03 E0 in another, 11 28 E0 in the Tower of
+    /// Chaos. They look like one number of the place, so the first byte may grow past 11 in places not recorded yet.
+    /// </summary>
+    public static bool IsMonster(ulong id) => id >> 60 == 1 && (uint)id != 0;
     public static bool IsPlayer(ulong id) => id >> 56 == 0x04 && (id >> 48 & 0xFF) != 0;
     public static bool IsActor(ulong id) => IsMonster(id) || IsPlayer(id);
 }

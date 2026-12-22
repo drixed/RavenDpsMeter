@@ -6,7 +6,7 @@
     <UseWPF>true</UseWPF>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <Version>1.9.1</Version>
+    <Version>1.9.2</Version>
     <ApplicationIcon>app.ico</ApplicationIcon>
     <!-- .NET marks the program CET-compatible by default; on Windows 10 before 22H2 with a CET processor
          (Intel 11th gen and newer) .NET then stops it at start with 0x80131506 -->

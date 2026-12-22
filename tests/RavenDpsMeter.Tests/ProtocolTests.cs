@@ -17,6 +17,15 @@ public class ProtocolTests
         Assert.Equal(metres, Parse(hex).Distance!.Value, 2);
 
     [Fact]
+    public void The_boss_of_the_Tower_of_Chaos_is_a_monster()
+    {
+        const ulong boss = 0x1128E00000000001, player = 0x0482000000000001;
+        Assert.True(ActorId.IsMonster(boss));
+        var hit = Assert.Single(Parse(Packets.TowerBoss).Hits, h => h.Target == boss);
+        Assert.Equal(new DamageRecord(player, 1, 5831), Assert.Single(hit.Damage));
+    }
+
+    [Fact]
     public void Distance_is_unknown_without_a_target() => Assert.Null(Parse(Packets.NoDamage).Distance);
 
     private static byte[] MakeFrame(ushort opcode, byte[] payload, bool pack = false)
