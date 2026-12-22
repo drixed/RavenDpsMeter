@@ -124,7 +124,7 @@ public partial class MainWindow : Window
     {
         // who the meter takes for you: if it is someone else, your hits count as a stranger's
         var me = tracker.Me;
-        StatusText.Text = (capture?.Status ?? "Просмотр записи") + (me is { } id ? " · вы: " + (tracker.NameOf(id) ?? data.SeenNames.GetValueOrDefault(Key(id)) ?? $"Игрок {Key(id)[^3..]}") : " · ищу вас");
+        StatusText.Text = (capture?.Status ?? "Просмотр записи") + (capture?.RecordingPath is not null ? " · идёт запись" : "") + (me is { } id ? " · вы: " + (tracker.NameOf(id) ?? data.SeenNames.GetValueOrDefault(Key(id)) ?? $"Игрок {Key(id)[^3..]}") : " · ищу вас");
         StatusText.ToolTip = (capture is { Ok: false } c ? c.Status + "\n\n" : "") + (me is not { } who ? "Метр ещё не знает, кто из игроков вы. Узнает по вашим первым ударам"
             : $"Метр считает вами: {tracker.NameOf(who) ?? data.SeenNames.GetValueOrDefault(Key(who)) ?? "имя не пришло"} ({Key(who)})\n" +
               $"Отряд: {tracker.PartyOf(who) switch { null => "игра ещё не прислала", 0 => "без отряда", var p => p.Value.ToString("X") }}");

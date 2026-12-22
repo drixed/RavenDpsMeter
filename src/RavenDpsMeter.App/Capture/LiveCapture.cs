@@ -23,6 +23,52 @@ public sealed class LiveCapture(CombatTracker tracker, FarmTracker farm) : IDisp
     private HashSet<Connection> followed = [];
     private string? npcapProblem;
     private Thread? thread;
+    private BinaryWriter? recording;
+
+    /// <summary>The file the game's traffic is being written to, for a look at a place where the meter sees no damage.</summary>
+    public string? RecordingPath { get; private set; }
+    /// <summary>Why the last recording stopped by itself, say a full disk; null if it did not.</summary>
+    public string? RecordingProblem { get; private set; }
+    public long RecordedBytes { get; private set; }
+
+    /// <exception cref="IOException">The file could not be made.</exception>
+    /// <exception cref="UnauthorizedAccessException">The folder is closed to the meter.</exception>
+    public void StartRecording(string path)
+    {
+        var file = new BinaryWriter(new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.Read));
+        lock (gate)
+        {
+            recording?.Dispose();
+            (recording, RecordingPath, RecordingProblem, RecordedBytes) = (file, path, null, 0);
+        }
+    }
+
+    /// <summary>Closes the file; gives its path, or null when nothing was being recorded.</summary>
+    public string? StopRecording()
+    {
+        lock (gate)
+        {
+            string? path = RecordingPath;
+            try { recording?.Dispose(); } catch (IOException) { /* what was written stays */ }
+            (recording, RecordingPath) = (null, null);
+            return path;
+        }
+    }
+
+    private void Record(Segment segment)
+    {
+        if (recording is null) return;
+        try
+        {
+            CaptureFile.Write(recording, segment);
+            RecordedBytes += 17 + segment.Data.Length;
+        }
+        catch (IOException e)
+        {
+            RecordingProblem = e.Message;
+            StopRecording();
+        }
+    }
 
     public string Status { get; private set; } = "Запуск…";
     public bool Ok { get; private set; }
@@ -60,7 +106,12 @@ public sealed class LiveCapture(CombatTracker tracker, FarmTracker farm) : IDisp
         if (devices.Count == 0) { Say(false, npcapProblem ?? "Нет доступных сетевых адаптеров"); return; }
 
         long frames;
-        lock (gate) frames = pipelines.Values.Sum(p => p.FramesRead);
+        lock (gate)
+        {
+            frames = pipelines.Values.Sum(p => p.FramesRead);
+            // so that a recording cut short by a closed meter or a crash still holds most of the fight
+            try { recording?.Flush(); } catch (IOException e) { RecordingProblem = e.Message; StopRecording(); }
+        }
         Say(frames > 0, frames > 0 ? "Читаю бой" : "Подключаюсь к потоку…");
     }
 
@@ -145,7 +196,9 @@ public sealed class LiveCapture(CombatTracker tracker, FarmTracker farm) : IDisp
         {
             bool fromServer = pipelines.TryGetValue(incoming, out var pipeline);
             if (!fromServer && !pipelines.TryGetValue(outgoing, out pipeline)) return;
-            pipeline!.Accept(new Segment(time, fromServer, tcp.SequenceNumber, data));
+            var segment = new Segment(time, fromServer, tcp.SequenceNumber, data);
+            Record(segment);
+            pipeline!.Accept(segment);
         }
     }
 
@@ -163,5 +216,6 @@ public sealed class LiveCapture(CombatTracker tracker, FarmTracker farm) : IDisp
     {
         stop.Cancel();
         thread?.Join(3000);
+        StopRecording();
     }
 }

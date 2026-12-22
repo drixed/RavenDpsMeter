@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using System.IO;
 using System.Net.Http;
 using System.Windows;
 using System.Windows.Controls;
@@ -40,6 +42,8 @@ public partial class MainWindow
             }))).ToArray()), 6),
             Note("Столько секунд без урона – и начинается новый бой")), clickable: false));
 
+        if (capture is not null) RenderRecording();
+
         Rows.Children.Add(Section("Обновления", "", Accent));
         var update = Stack(Text($"У вас версия {Updater.CurrentText}", 12.5, strong: true));
         if (updateState.Length > 0) update.Children.Add(Spaced(Text(updateState, 12, dim: newRelease is null), 4));
@@ -60,6 +64,48 @@ public partial class MainWindow
         update.Children.Add(TextButton("Страница релизов на GitHub", Updater.Page, () => Updater.Open(Updater.Page)));
         update.Children.Add(Note("Журнал, имена и настройки при обновлении остаются"));
         Rows.Children.Add(updateCard = Card(update, clickable: false));
+    }
+
+    private string? lastRecording;
+
+    /// <summary>A recording of a place where the meter shows no damage is what it takes to teach the meter that place.</summary>
+    private void RenderRecording()
+    {
+        Rows.Children.Add(Section("Запись для разбора", "", Accent));
+        var card = Stack(Text("Записать бой в файл", 12.5, strong: true));
+        var note = Note("Если где-то метр не показывает урон, включите запись, побейте там монстра минуту-две и остановите. " +
+                        "Файл можно отправить разработчику. В нём сетевые пакеты игры за это время: удары, имена и чат рядом с вами");
+        card.Children.Add(Spaced(note, 4));
+        if (capture!.RecordingPath is { } path)
+        {
+            card.Children.Add(Spaced(Text($"Идёт запись: {capture.RecordedBytes / 1024:N0} КБ", 12), 6));
+            card.Children.Add(Spaced(Chips(("Остановить запись", true, () => { lastRecording = capture.StopRecording(); })), 6));
+        }
+        else
+        {
+            if (capture.RecordingProblem is { } problem) card.Children.Add(Spaced(Text("Запись остановлена: " + problem, 12), 6));
+            card.Children.Add(Spaced(Chips(("Начать запись", false, StartRecording)), 6));
+        }
+        if (lastRecording is { } done && File.Exists(done))
+            card.Children.Add(TextButton("Показать файл " + Path.GetFileName(done), done,
+                () => Process.Start("explorer.exe", $"/select,\"{done}\"")));
+        Rows.Children.Add(Card(card, clickable: false));
+    }
+
+    private void StartRecording()
+    {
+        string name = $"raven-{DateTime.Now:yyyy-MM-dd-HH-mm-ss}.bin";
+        foreach (string folder in new[] { Path.Combine(AppContext.BaseDirectory, "Записи"), Path.Combine(Path.GetTempPath(), "RavenDpsMeter") })
+        {
+            try
+            {
+                Directory.CreateDirectory(folder);
+                capture!.StartRecording(Path.Combine(folder, name));
+                return;
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { /* the next folder */ }
+        }
+        RenameWindow.Tell(this, "Не удалось создать файл записи ни рядом с метром, ни во временной папке");
     }
 
     /// <summary>On start the check is quiet: only a new version is worth a word.</summary>

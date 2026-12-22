@@ -18,4 +18,14 @@ public static class CaptureFile
             if (data.Length == length) yield return new Segment(time, fromServer, seq, data);
         }
     }
+
+    /// <summary>Appends one segment in the format <see cref="Read"/> reads.</summary>
+    public static void Write(BinaryWriter writer, Segment segment)
+    {
+        writer.Write((segment.Time.ToUniversalTime() - DateTime.UnixEpoch).TotalSeconds);
+        writer.Write((byte)(segment.FromServer ? 1 : 0));
+        writer.Write(segment.Seq);
+        writer.Write((uint)segment.Data.Length);
+        writer.Write(segment.Data);
+    }
 }

@@ -56,4 +56,30 @@ public class RecordedCaptureTests(ITestOutputHelper output)
             Assert.Equal(0, wrong);
         }
     }
+
+    [Fact]
+    public void A_recording_made_by_the_meter_reads_back_the_same()
+    {
+        var written = new[]
+        {
+            new Segment(new DateTime(2026, 12, 22, 10, 5, 7, 250, DateTimeKind.Utc), true, 4_000_000_000, [1, 2, 3]),
+            new Segment(new DateTime(2026, 12, 22, 10, 5, 8, 0, DateTimeKind.Utc), false, 17, [])
+        };
+        string path = Path.GetTempFileName();
+        try
+        {
+            using (var writer = new BinaryWriter(File.Create(path)))
+                foreach (var segment in written) CaptureFile.Write(writer, segment);
+            var read = CaptureFile.Read(path).ToList();
+            Assert.Equal(2, read.Count);
+            for (int i = 0; i < 2; i++)
+            {
+                Assert.Equal(written[i].Time, read[i].Time, TimeSpan.FromMilliseconds(1));
+                Assert.Equal(written[i].FromServer, read[i].FromServer);
+                Assert.Equal(written[i].Seq, read[i].Seq);
+                Assert.Equal(written[i].Data, read[i].Data);
+            }
+        }
+        finally { File.Delete(path); }
+    }
 }
